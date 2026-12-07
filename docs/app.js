@@ -9,10 +9,10 @@ const CHARACTER_ROSTER = {
     maxFormNp: "160.000",
     kiBlastCost: "2.5 Ki (Rápido Vegeta) / 9.0 Ki (Cargado)",
     furiaRule: "Furia estándar al >= 30% déficit BP (baja a 22% con Orgullo del Príncipe).",
-    zenkaiRule: "Dominio: >= 40% ventaja y >= 75% máx activo · Comeback: Parry en Furia, Desvío de Súper o Determinación (+45 Ki, +25% déficit BP).",
+    zenkaiRule: "Dominio: >= 40% ventaja y (transformado o Base >= 70% máx) · Comeback: Parry en Furia, Desvío de Súper o Determinación (+45 Ki, +25% déficit BP).",
     transformations: [
-      { tier: "Fase 1", name: "SSJ", mult: "x2.0", drain: "2.1 Ki/s", unlock: ">= 75% máx, <= 78% base o Furia", color: "#ffd919" },
-      { tier: "Fase 2", name: "Super Vegeta", mult: "x3.5", drain: "3.2 Ki/s", unlock: "En SSJ+: >= 85% máx, <= 68% base o Furia", color: "#ffe600" },
+      { tier: "Fase 1", name: "SSJ", mult: "x2.0", drain: "2.1 Ki/s", unlock: ">= 68% máx o Despertar Límite (rival ya transformó)", color: "#ffd919" },
+      { tier: "Fase 2", name: "Super Vegeta", mult: "x3.5", drain: "3.2 Ki/s", unlock: "En SSJ+: >= 78% máx o Limit Break Fase 2", color: "#ffe600" },
       { tier: "Fase 3", name: "SSB", mult: "x5.0", drain: "4.4 Ki/s", unlock: "Alcanzar Estado Zenkai", color: "#1ab3ff" },
       { tier: "Fase 4", name: "Ultra Ego", mult: "x8.0", drain: "5.5 Ki/s", unlock: "En Fase 3+ con Zenkai o piso >= 75%", color: "#ad26f2" }
     ],
@@ -37,10 +37,10 @@ const CHARACTER_ROSTER = {
     maxFormNp: "144.000",
     kiBlastCost: "3.0 Ki (Rápido) / 9.0 Ki (Cargado)",
     furiaRule: "Furia al >= 30% déficit BP (+100% recarga Ki y x2 BP ganado).",
-    zenkaiRule: "Dominio: >= 40% ventaja y >= 75% máx activo · Comeback: Parry en Furia, Desvío de Súper o Determinación (+45 Ki, +25% déficit BP).",
+    zenkaiRule: "Dominio: >= 40% ventaja y (transformado o Base >= 70% máx) · Comeback: Parry en Furia, Desvío de Súper o Determinación (+45 Ki, +25% déficit BP).",
     transformations: [
-      { tier: "Fase 1", name: "SSJ", mult: "x2.0", drain: "1.8 Ki/s", unlock: ">= 75% máx, <= 78% base o Furia", color: "#ffd919" },
-      { tier: "Fase 2", name: "SSJ2", mult: "x3.5", drain: "2.8 Ki/s", unlock: "En SSJ+: >= 85% máx, <= 68% base o Furia", color: "#ffeb40" },
+      { tier: "Fase 1", name: "SSJ", mult: "x2.0", drain: "1.8 Ki/s", unlock: ">= 68% máx o Despertar Límite (rival ya transformó)", color: "#ffd919" },
+      { tier: "Fase 2", name: "SSJ2", mult: "x3.5", drain: "2.8 Ki/s", unlock: "En SSJ+: >= 78% máx o Limit Break Fase 2", color: "#ffeb40" },
       { tier: "Fase 3", name: "SSB", mult: "x5.0", drain: "4.0 Ki/s", unlock: "Alcanzar Estado Zenkai", color: "#1ab3ff" },
       { tier: "Fase 4", name: "Ultra Instinto", mult: "x8.0", drain: "5.5 Ki/s", unlock: "En Fase 3+ con Zenkai o piso >= 75%", color: "#d9ebff" }
     ],
@@ -67,8 +67,8 @@ const CHARACTER_ROSTER = {
     furiaRule: "Furia al >= 30% déficit BP (+100% recarga Ki y x2 BP ganado).",
     zenkaiRule: "Comparte las reglas de Dominio/Comeback Zenkai; intercambia mallas 3D completas de cuerpo y manos en cada transformación.",
     transformations: [
-      { tier: "Fase 1", name: "SSJ", mult: "x2.0", drain: "1.8 Ki/s", unlock: ">= 75% máx, <= 78% base o Furia", color: "#ffd919" },
-      { tier: "Fase 2", name: "SSJ3", mult: "x3.5", drain: "2.8 Ki/s", unlock: "En SSJ+: >= 85% máx, <= 68% base o Furia", color: "#ffeb40" },
+      { tier: "Fase 1", name: "SSJ", mult: "x2.0", drain: "1.8 Ki/s", unlock: ">= 68% máx o Despertar Límite (rival ya transformó)", color: "#ffd919" },
+      { tier: "Fase 2", name: "SSJ3", mult: "x3.5", drain: "2.8 Ki/s", unlock: "En SSJ+: >= 78% máx o Limit Break Fase 2", color: "#ffeb40" },
       { tier: "Fase 3", name: "SSB", mult: "x5.0", drain: "4.0 Ki/s", unlock: "Alcanzar Estado Zenkai", color: "#1ab3ff" }
     ],
     powers: [

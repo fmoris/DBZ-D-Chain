@@ -6,6 +6,7 @@ Gestionar proyectiles de Ki (rápidos y cargados), secuencias Bullet-Time de Sú
 ## Propiedad Exclusiva de Archivos
 - `scripts/SuperBeamSequenceController.gd`
 - `scripts/BeamClashController.gd`
+- `scripts/GenkidamaSkyOrb.gd`
 - `scripts/ProceduralKiProjectile.gd`
 
 ## Fronteras (NO modificar directamente)
@@ -23,7 +24,9 @@ Gestionar proyectiles de Ki (rápidos y cargados), secuencias Bullet-Time de Sú
 ## Invariantes Críticas
 - Lecturas de botones/ejes XR en SuperBeam/BeamClash **solo** vía `XRInputUtil` + `desktop_sim` (DesktopXRSimulator). Prohibido `XRController3D.get_float` / `is_button_pressed` / `get_vector2` en crudo.
 - El Bullet-Time adaptativo siempre debe restaurar `Engine.time_scale = 1.0` al finalizar o cancelar la secuencia.
-- En Beam Clash, la IA no dispara Ki Blasts durante el choque. La barra puede clavarse en un extremo; el choque cierra solo si un lado se queda sin Ki (~0.45s), suelta la pose o se acaba el tiempo con un lado dominando.
+- En Beam Clash, la IA no dispara Ki Blasts durante el choque. La barra HUD está sincronizada 1:1 con `[CLASH_WIN_ATK_RATIO, CLASH_WIN_DEF_RATIO]` (`0.05..0.95`) y el choque cierra al instante al llegar a cualquiera de los dos extremos, o si un lado se queda sin Ki / suelta la pose (`~0.45s`), o al agotarse el tiempo (`clash_duration`).
+- Genkidama (`GenkidamaSkyOrb.gd`): carga persistente en el cielo por tramos solo en Base (gracia `25s`, disparo desde `>= 50%` hasta `100%` incluso si luego se transforma). Nunca desviable por manotazo (`can_physical_deflect == false`) ni choque de haces; defensa por Z-Vanish o Forcejeo de Empuje (`is_orb_struggle = true`) si `BP_def >= 0.90 * BP_atk` o Zenkai.
+- Los impactos directos de Súper Poderes y las victorias en Choque de Haces **cierran la cadena** (`combat_chain_depth = 0`) y vuelven a Fase Libre con humo denso DBZ (sin abrir `FollowUpSequenceController`). Solo la defensa exitosa por `Z-Vanish` o `Desvío` contra un Súper Poder mantiene el contraataque melee (`start_counter_melee_reversal`).
 - Bloqueo de brazos o aguante de un frame no cancela el haz. El aguante (dos grips al frente, o puños cruzados, y agitar 0.85s) solo existe si BP_atk/BP_def ≥ 1.85. Z-Vanish paga 10 Ki y devuelve 18, y no se lee durante la pausa de lectura. Un desvío fallido no llama contención: o desvía de verdad o el haz sigue.
 - Cero referencias a `ki_sphere.gdshader` o `ki_corona.gdshader`.
 - `_exit_tree()` en `SuperBeamSequenceController.gd` y `BeamClashController.gd` debe verificar `_has_other_active_bullet_time()` antes de restaurar `Engine.time_scale = 1.0`, y los tweens de cierre deben llevar `tw.set_ignore_time_scale(true)` para no bloquear ni pisar una secuencia Follow-Up (`0.005×`) o Cúpula Melee de contraataque recién abierta.

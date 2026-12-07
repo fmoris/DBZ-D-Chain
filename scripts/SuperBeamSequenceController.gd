@@ -28,6 +28,9 @@ var energy_color: Color = Color(0.2, 0.8, 1.0)
 var base_damage: float = 1800.0
 var tier: int = 3
 var is_orb_super: bool = false
+var is_genkidama: bool = false
+var origin_override: Vector3 = Vector3.ZERO
+var genkidama_charge_ratio: float = 1.0
 var defender_is_defenseless: bool = false
 
 var state: BeamState = BeamState.ADVANCING_BULLET_TIME
@@ -52,7 +55,6 @@ var miss_target_pos: Vector3 = Vector3.ZERO
 var beam_core_mesh: MeshInstance3D = null
 var beam_head_mesh: Node3D = null
 var beam_light: OmniLight3D = null
-var reticle_mesh: MeshInstance3D = null
 var alert_label: Label3D = null
 var beam_hud_anchor: Node3D = null
 var super_action_card_anchor: Node3D = null
@@ -80,8 +82,8 @@ var _cached_left_ctrl: XRController3D = null
 
 const ZenkaiAuraShader = preload("res://shaders/zenkai_aura.gdshader")
 const KiBeamShader = preload("res://shaders/ki_beam.gdshader")
-const ShockwaveShader = preload("res://shaders/shockwave.gdshader")
 const BeamClashControllerClass = preload("res://scripts/BeamClashController.gd")
+const GenkidamaSkyOrbClass = preload("res://scripts/GenkidamaSkyOrb.gd")
 
 const BAND_WEAK: int = 0
 const BAND_CONTEST: int = 1
@@ -119,9 +121,19 @@ static func reaction_window_sec(bp_ratio: float, projectile_speed: float, defens
 	return base * speed_scale
 
 
-static func can_physical_deflect(bp_def: float, bp_atk: float, orb: bool) -> bool:
+static func can_physical_deflect(bp_def: float, bp_atk: float, orb: bool, tech_name: String = "") -> bool:
+	if "genkidama" in tech_name.to_lower():
+		return false
 	var need: float = 0.65 if orb else 0.85
 	return bp_def >= bp_atk * need
+
+
+static func can_genkidama_struggle(bp_def: float, bp_atk: float, def_in_zenkai: bool = false) -> bool:
+	if def_in_zenkai:
+		return true
+	var cfg: KiEconomyConfig = KiEconomyConfig.get_default()
+	var need: float = float(cfg.genkidama_struggle_bp_ratio) if cfg.get("genkidama_struggle_bp_ratio") != null else 0.90
+	return bp_def >= maxf(bp_atk, 100.0) * need
 
 
 static func is_clash_beam(tech_name: String) -> bool:
@@ -217,21 +229,28 @@ func setup(
 	p_color: Color,
 	p_base_damage: float,
 	p_tier: int = 3,
-	p_aim_dir: Vector3 = Vector3.ZERO
+	p_aim_dir: Vector3 = Vector3.ZERO,
+	p_origin_override: Vector3 = Vector3.ZERO,
+	p_charge_ratio: float = 1.0
 ) -> void:
 	attacker = p_attacker
 	defender = p_defender
 	power_name = p_power_name
 	energy_color = p_color
 	base_damage = p_base_damage
+	var p_low: String = power_name.to_lower()
+	is_genkidama = "genkidama" in p_low
+	is_orb_super = ("big bang" in p_low) or is_genkidama
+	origin_override = p_origin_override
+	genkidama_charge_ratio = clampf(p_charge_ratio, 0.50, 1.0)
+	if is_genkidama:
+		base_damage = GenkidamaSkyOrbClass.compute_scaled_damage(base_damage, genkidama_charge_ratio)
 	if attacker and is_instance_valid(attacker) and attacker.has_meta("voice_super_dmg_mult"):
 		base_damage *= float(attacker.get_meta("voice_super_dmg_mult", 1.0))
 		attacker.remove_meta("voice_super_dmg_mult")
 	if attacker and is_instance_valid(attacker) and attacker.has_method("get_dramatic_modifier"):
 		base_damage *= attacker.get_dramatic_modifier("damage_mult", 1.0) * attacker.get_dramatic_modifier("super_damage_mult", 1.0)
 	tier = p_tier
-	var p_low: String = power_name.to_lower()
-	is_orb_super = ("big bang" in p_low) or ("genkidama" in p_low)
 
 	state = BeamState.ADVANCING_BULLET_TIME
 	is_active = true
@@ -264,8 +283,8 @@ func setup(
 	if defender and is_instance_valid(defender):
 		defender.set("is_blocking", false)
 
-	# 2. Calcular trayectorias dinámicas desde las manos del atacante y evaluar puntería real
-	start_pos = _get_attacker_hand_position()
+	# 2. Calcular trayectorias dinámicas desde las manos del atacante (o cielo para Genkidama) y evaluar puntería real
+	start_pos = origin_override if (is_genkidama and origin_override != Vector3.ZERO) else _get_attacker_hand_position()
 	var def_pos: Vector3 = _get_defender_target_position()
 	var to_def_vec: Vector3 = def_pos - start_pos
 	var dist_to_def: float = maxf(to_def_vec.length(), 0.1)
@@ -339,8 +358,9 @@ func _process(delta: float) -> void:
 		else:
 			time_left -= real_delta
 
-		# Anclar el origen del rayo en tiempo real a las manos del atacante
-		start_pos = _get_attacker_hand_position()
+		# Anclar el origen del rayo en tiempo real a las manos del atacante (Genkidama desciende desde el cielo)
+		if not (is_genkidama and origin_override != Vector3.ZERO):
+			start_pos = _get_attacker_hand_position()
 		if is_aimed_miss:
 			target_pos = miss_target_pos
 		else:
@@ -414,6 +434,8 @@ func _process(delta: float) -> void:
 
 
 func _lookup_projectile_speed() -> float:
+	if is_genkidama:
+		return GenkidamaSkyOrbClass.compute_scaled_speed(genkidama_charge_ratio)
 	if attacker and is_instance_valid(attacker):
 		var pdata: PowerData = attacker.get_power_by_name(power_name) if attacker.has_method("get_power_by_name") else null
 		if pdata and pdata.get("projectile_speed") != null and float(pdata.projectile_speed) > 1.0:
@@ -474,7 +496,10 @@ func _check_player_defense_options() -> void:
 		var l_z: float = (l_ctrl.global_position - cam.global_position).dot(cam_fwd)
 		var r_z: float = (r_ctrl.global_position - cam.global_position).dot(cam_fwd)
 		hands_forward = l_z >= 0.26 and r_z >= 0.26
-	if classify_power_band(bp_power_ratio) == BAND_OVERWHELM and (hands_forward or fists_crossed):
+	if is_genkidama and hands_forward and can_genkidama_struggle(bp_def, bp_atk, bool(defender.get("is_in_zenkai_state"))):
+		_trigger_genkidama_struggle(defender)
+		return
+	if not is_genkidama and classify_power_band(bp_power_ratio) == BAND_OVERWHELM and (hands_forward or fists_crossed):
 		_start_hand_holding(bp_atk, bp_def)
 		return
 
@@ -484,7 +509,7 @@ func _check_player_defense_options() -> void:
 		var dist_l = current_head_pos.distance_to(l_pos) if l_ctrl else 99.0
 		var dist_r = current_head_pos.distance_to(r_pos) if r_ctrl else 99.0
 		var slapped: bool = (l_ctrl != null and dist_l < 1.80 and l_hand_vel.length() > 2.0) or (r_ctrl != null and dist_r < 1.80 and r_hand_vel.length() > 2.0)
-		if slapped and can_physical_deflect(bp_def, bp_atk, is_orb_super):
+		if slapped and can_physical_deflect(bp_def, bp_atk, is_orb_super, power_name):
 			_resolve_deflection()
 			return
 
@@ -501,6 +526,19 @@ func _plan_ai_defense_reaction() -> void:
 	var vanish_prob: float = 0.0 if in_crater_stun else (0.25 if is_obscured else 0.55)
 	var block_prob: float = 0.40 if in_crater_stun else 0.65
 	var delay_extra: float = 0.55 if in_crater_stun else (0.35 if is_obscured else 0.0)
+
+	if is_genkidama:
+		var bp_a_g: float = maxf(float(attacker.get("current_np")) if (attacker and attacker.get("current_np") != null) else 10000.0, 100.0)
+		var bp_d_g: float = maxf(float(defender.get("current_np")) if (defender and defender.get("current_np") != null) else 10000.0, 100.0)
+		if ai_ki >= 30.0 and not in_crater_stun and can_genkidama_struggle(bp_d_g, bp_a_g, bool(ai_zenkai)) and randf() < 0.60:
+			ai_planned_action = "struggle"
+			ai_action_time = minf(randf_range(0.45, reaction_duration * 0.78) + delay_extra, reaction_duration * 0.92)
+		elif ai_ki >= 20.0 and randf() < vanish_prob:
+			ai_planned_action = "vanish"
+			ai_action_time = minf(randf_range(0.50, reaction_duration * 0.85) + delay_extra, reaction_duration * 0.92)
+		else:
+			ai_planned_action = "hit"
+		return
 
 	if ai_ki >= 45.0 and ((ai_zenkai and not in_crater_stun) or randf() < clash_prob):
 		ai_planned_action = "clash"
@@ -523,6 +561,9 @@ func _check_ai_defense_trigger() -> void:
 				var counter_name: String = String(counter_info.get("name", ""))
 				if is_clash_beam(counter_name) and is_clash_beam(power_name):
 					_trigger_beam_clash(defender, counter_name, counter_info["color"], float(counter_info.get("damage", 1800.0)))
+			"struggle":
+				if is_genkidama:
+					_trigger_genkidama_struggle(defender)
 			"vanish":
 				_resolve_evasion()
 			"hold":
@@ -584,6 +625,38 @@ func _trigger_beam_clash(clash_defender: Node3D, counter_tech: String, counter_c
 	_cleanup_and_finish("clash", 0.0)
 
 
+func _trigger_genkidama_struggle(struggle_defender: Node3D) -> void:
+	state = BeamState.CLASHING
+	is_active = false
+	Engine.time_scale = 1.0
+
+	var clash = BeamClashControllerClass.new()
+	clash.name = "GenkidamaStruggleController"
+	var clash_parent: Node = get_tree().current_scene if (get_tree() and get_tree().current_scene) else get_parent()
+	if clash_parent:
+		clash_parent.add_child(clash)
+	else:
+		add_sibling(clash)
+	var orb_scale: float = GenkidamaSkyOrbClass.compute_scaled_radius(genkidama_charge_ratio)
+	clash.setup(
+		attacker,
+		struggle_defender,
+		power_name,
+		energy_color,
+		"Empuje de Ki",
+		Color(1.0, 0.85, 0.25),
+		5.5,
+		base_damage,
+		base_damage * 0.90,
+		genkidama_charge_ratio * 2.0,
+		1.0,
+		true,
+		orb_scale
+	)
+	emit_signal("beam_clash_initiated", clash)
+	_cleanup_and_finish("clash", 0.0)
+
+
 func _resolve_deflection() -> void:
 	CombatActionBus.emit_action(CombatActionBus.BEAM_DEFLECT)
 	state = BeamState.DEFLECTED
@@ -621,6 +694,7 @@ func _resolve_deflection() -> void:
 	# Desviar la trayectoria visual del haz 55 grados hacia el cielo
 	var sky_target = current_head_pos + (beam_dir + Vector3.UP * 1.8).normalized() * 45.0
 	var tw = create_tween()
+	tw.set_ignore_time_scale(true)
 	tw.tween_method(func(p: Vector3):
 		target_pos = p
 		current_head_pos = p
@@ -682,6 +756,7 @@ func _process_hand_holding(delta: float) -> void:
 					ctrl.trigger_haptic_pulse("haptic", 190.0, 0.85, 0.08, 0.0)
 	else:
 		hold_stall_timer += real_delta
+		hold_progress = maxf(hold_progress - 0.35 * real_delta, 0.0)
 		if hold_stall_timer >= 0.85:
 			_resolve_direct_hit()
 			return
@@ -713,47 +788,6 @@ func _resolve_hand_hold_dissipated() -> void:
 	_cleanup_and_finish("hand_held", chip_dmg)
 
 
-func _resolve_containment_block(is_failed_deflect: bool = false) -> void:
-	state = BeamState.BLOCKED
-	is_active = false
-	Engine.time_scale = 1.0
-	CombatActionBus.emit_action(CombatActionBus.BEAM_BLOCK, {"failed_deflect": is_failed_deflect})
-
-	var bp_atk: float = maxf(float(attacker.get("current_np")) if (attacker and attacker.get("current_np") != null) else 10000.0, 100.0)
-	var bp_def: float = maxf(float(defender.get("current_np")) if (defender and defender.get("current_np") != null) else 10000.0, 100.0)
-	var bp_ratio: float = clampf(sqrt(bp_atk / bp_def), 0.50, 2.2)
-
-	var def_ki: float = float(defender.get("current_ki")) if (defender and defender.get("current_ki") != null) else 0.0
-	var guard_broken: bool = def_ki < 12.0
-	var mitigated_damage: float = base_damage * (0.55 if (guard_broken or is_failed_deflect) else 0.25)
-
-	if defender and is_instance_valid(defender):
-		if defender.has_method("consume_ki"):
-			defender.consume_ki(minf(def_ki, 16.0))
-		if defender.has_method("take_hit"):
-			defender.take_hit(mitigated_damage, beam_dir, false)
-		if defender.has_method("apply_knockback"):
-			var kb_spd: float = (9.5 if guard_broken else 5.0) * bp_ratio
-			defender.apply_knockback(beam_dir, kb_spd, 2.6)
-
-	if attacker and is_instance_valid(attacker) and bool(attacker.get("is_comeback_zenkai")) and attacker.has_method("notify_attack_failed") and not guard_broken:
-		attacker.notify_attack_failed()
-
-	_spawn_spark_at(current_head_pos, Color(1.0, 0.35, 0.2) if guard_broken else Color(0.2, 0.8, 1.0))
-
-	var origin: XROrigin3D = defender.get_parent() as XROrigin3D if (defender and defender.get("is_player")) else null
-	if origin:
-		for h in ["LeftHand", "RightHand"]:
-			var ctrl = origin.get_node_or_null(h) as XRController3D
-			if ctrl and ctrl.has_method("trigger_haptic_pulse"):
-				ctrl.trigger_haptic_pulse("haptic", 180.0, 0.90 if guard_broken else 0.75, 0.35, 0.0)
-
-	if guard_broken and attacker and is_instance_valid(attacker) and bool(attacker.get("is_in_zenkai_state")) and attacker.has_method("trigger_zenkai_match_finish"):
-		attacker.trigger_zenkai_match_finish(attacker, defender, power_name)
-
-	_cleanup_and_finish("guard_break" if guard_broken else "blocked", mitigated_damage)
-
-
 static func compute_super_explosion_splash(
 	blast_pos: Vector3,
 	target_pos: Vector3,
@@ -779,9 +813,9 @@ static func compute_super_explosion_splash(
 
 
 func _get_super_explosion_radius() -> float:
+	if is_genkidama:
+		return GenkidamaSkyOrbClass.compute_scaled_aoe_radius(genkidama_charge_ratio)
 	var p_low: String = power_name.to_lower()
-	if "genkidama" in p_low:
-		return 14.0
 	if "big bang" in p_low or "final flash" in p_low or "super kamehameha" in p_low or "10x" in p_low:
 		return 11.0
 	return 9.0
@@ -864,6 +898,7 @@ func _resolve_evasion() -> void:
 			mountain_target = hit["position"]
 
 	var tw = create_tween()
+	tw.set_ignore_time_scale(true)
 	tw.tween_method(func(p: Vector3):
 		current_head_pos = p
 		_update_beam_geometry()
@@ -954,9 +989,6 @@ func _resolve_direct_hit() -> void:
 	if attacker and is_instance_valid(attacker):
 		if attacker.has_method("increase_np"):
 			attacker.increase_np(final_damage * 0.65)
-		if not impact_is_weak and attacker.has_method("recharge_ki"):
-			attacker.recharge_ki(float(KiEconomyConfig.get_default().followup_launch_ki_bonus))
-			attacker.set("super_launch_ki_prepaid", true)
 		attacker.set("is_firing_beam", true)
 		attacker.set("beam_tech_name", power_name)
 
@@ -994,10 +1026,11 @@ func _cleanup_and_finish(result: String, dmg: float) -> void:
 
 	emit_signal("sequence_completed", result, dmg)
 
-	var opens_follow: bool = (result == "direct_hit" or result == "hit") and not impact_is_weak
-	if opens_follow and attacker and is_instance_valid(attacker) and not bool(attacker.get("is_match_over")):
-		if defender and is_instance_valid(defender) and attacker.has_method("start_post_super_followup"):
-			attacker.start_post_super_followup(defender)
+	if result == "direct_hit" or result == "hit":
+		if attacker and is_instance_valid(attacker):
+			attacker.set("combat_chain_depth", 0)
+		if defender and is_instance_valid(defender):
+			defender.set("combat_chain_depth", 0)
 	elif result == "evaded" or result == "deflected":
 		var def_bp_now: float = float(defender.get("current_np")) if (defender and defender.get("current_np") != null) else 0.0
 		var atk_bp_now: float = float(attacker.get("current_np")) if (attacker and attacker.get("current_np") != null) else 0.0
@@ -1048,17 +1081,18 @@ func _update_defender_hand_velocities(delta: float) -> void:
 
 	var l_ctrl = origin.get_node_or_null("LeftHand") as XRController3D
 	var r_ctrl = origin.get_node_or_null("RightHand") as XRController3D
+	var orig_basis: Basis = origin.global_transform.basis.orthonormalized()
 
 	if l_ctrl:
-		var cur_l = l_ctrl.global_position
+		var cur_l: Vector3 = l_ctrl.position
 		if prev_l_hand_pos != Vector3.ZERO and delta > 0.001:
-			l_hand_vel = (cur_l - prev_l_hand_pos) / delta
+			l_hand_vel = orig_basis * ((cur_l - prev_l_hand_pos) / delta)
 		prev_l_hand_pos = cur_l
 
 	if r_ctrl:
-		var cur_r = r_ctrl.global_position
+		var cur_r: Vector3 = r_ctrl.position
 		if prev_r_hand_pos != Vector3.ZERO and delta > 0.001:
-			r_hand_vel = (cur_r - prev_r_hand_pos) / delta
+			r_hand_vel = orig_basis * ((cur_r - prev_r_hand_pos) / delta)
 		prev_r_hand_pos = cur_r
 
 
@@ -1234,18 +1268,33 @@ func _refresh_super_action_card_text() -> void:
 		var in_crater: bool = defender.get("ground_crater_stun_timer") != null and float(defender.get("ground_crater_stun_timer")) > 0.0
 		var bp_atk: float = maxf(float(attacker.get("current_np")) if (attacker and attacker.get("current_np") != null) else 10000.0, 100.0)
 		var bp_def: float = maxf(float(defender.get("current_np")) if (defender.get("current_np") != null) else 10000.0, 100.0)
-		var bp_deflect_ok: bool = bp_def >= bp_atk * 0.70
-		var state_key: String = "DEF:%d:%d:%d" % [1 if has_ki else 0, 1 if in_crater else 0, 1 if bp_deflect_ok else 0]
+		var bp_deflect_ok: bool = can_physical_deflect(bp_def, bp_atk, is_orb_super, power_name)
+		var can_hold: bool = not is_genkidama and classify_power_band(bp_power_ratio) == BAND_OVERWHELM
+		var can_struggle: bool = is_genkidama and can_genkidama_struggle(bp_def, bp_atk, bool(defender.get("is_in_zenkai_state")))
+		var can_clash: bool = has_ki and is_clash_beam(power_name)
+		var state_key: String = "DEF:%d:%d:%d:%d:%d:%d" % [1 if has_ki else 0, 1 if in_crater else 0, 1 if bp_deflect_ok else 0, 1 if can_hold else 0, 1 if can_struggle else 0, 1 if can_clash else 0]
 		if state_key == _last_card_state_key:
 			return
 		_last_card_state_key = state_key
 		if _super_card_border_mat:
 			_super_card_border_mat.albedo_color = Color(0.20, 0.88, 1.0, 0.90)
 		_super_card_label.modulate = Color(0.90, 0.97, 1.0)
-		var vanish_line: String = "• [Aturdido Cráter] Z-Vanish bloqueado" if in_crater else ("• Stick Izq/Der: Esquive Z-Vanish (+15 Ki perfecto)" if def_ki >= 10.0 else "• [Sin Ki <10] Z-Vanish no disponible")
-		var deflect_line: String = "• Manotazo veloz: Desviar haz" if bp_deflect_ok else "• Manotazo (BP<70%: Guardia parcial)"
-		var clash_line: String = "• Lanza tu Super (Grips cadera→frente): ¡CHOQUE!" if has_ki else "• [Sin Ki <15] ¡CHOQUE! no disponible"
-		_super_card_label.text = "⚠️ SUPER ENTRANTE — ACCIONES\n%s\n%s\n• 2 Grips al frente + Agitar: Aguantar\n• 2 Puños en X (pecho): Bloqueo\n%s" % [vanish_line, deflect_line, clash_line]
+		var lines: PackedStringArray = ["⚠️ SUPER ENTRANTE — ACCIONES"]
+		if in_crater:
+			lines.append("• [Aturdido Cráter] Z-Vanish bloqueado")
+		elif def_ki >= 10.0:
+			lines.append("• Stick Izq/Der: Esquive Z-Vanish (+18 Ki)")
+		else:
+			lines.append("• [Sin Ki <10] Z-Vanish no disponible")
+		if bp_deflect_ok:
+			lines.append("• Manotazo veloz: Desviar haz")
+		if can_hold:
+			lines.append("• 2 Grips al frente + Agitar: Aguantar")
+		if can_struggle:
+			lines.append("• 2 Grips al frente: Forcejeo Genkidama")
+		if can_clash:
+			lines.append("• Lanza tu Super (Grips al frente): ¡CHOQUE!")
+		_super_card_label.text = "\n".join(lines)
 	else:
 		if _last_card_state_key == "ATK":
 			return
@@ -1259,6 +1308,13 @@ func _refresh_super_action_card_text() -> void:
 func _defense_visor_line() -> String:
 	if defender_is_defenseless:
 		return "SIN DEFENSA"
+	if is_genkidama:
+		var bp_a: float = maxf(float(attacker.get("current_np")) if (attacker and attacker.get("current_np") != null) else 10000.0, 100.0)
+		var bp_d: float = maxf(float(defender.get("current_np")) if (defender and defender.get("current_np") != null) else 10000.0, 100.0)
+		var parts_g: PackedStringArray = ["Z-Vanish"]
+		if can_genkidama_struggle(bp_d, bp_a, bool(defender and defender.get("is_in_zenkai_state"))):
+			parts_g.append("Forcejeo (2 Grips)")
+		return " · ".join(parts_g)
 	var parts: PackedStringArray = ["Z-Vanish", "Desvío"]
 	if classify_power_band(bp_power_ratio) == BAND_OVERWHELM:
 		parts.append("Aguante")
@@ -1311,6 +1367,7 @@ func _update_hud(rem_time: float) -> void:
 			alert_label.billboard = BaseMaterial3D.BILLBOARD_DISABLED
 			alert_label.position = Vector3.ZERO
 	_refresh_defense_visor()
+	_refresh_super_action_card_text()
 
 	if is_aimed_miss:
 		alert_label.modulate = Color(1.0, 0.72, 0.25)
@@ -1320,9 +1377,11 @@ func _update_hud(rem_time: float) -> void:
 	if state == BeamState.HAND_HOLDING:
 		var h_pct: int = int(clampf(hold_progress, 0.0, 1.0) * 10.0)
 		var h_bar: String = "█".repeat(h_pct) + "░".repeat(10 - h_pct)
-		alert_label.modulate = Color(0.30, 0.95, 1.0)
-		alert_label.text = "👐 ¡AGUANTANDO %s!\n[%s] %d%% — ¡AGITA LOS CONTROLES!" % [
-			power_name.to_upper(), h_bar, int(clampf(hold_progress, 0.0, 1.0) * 100.0)
+		var stalling: bool = hold_stall_timer > 0.25
+		alert_label.modulate = Color(1.0, 0.45, 0.20) if stalling else Color(0.30, 0.95, 1.0)
+		var prompt: String = "¡NO PARES DE AGITAR!" if stalling else "¡AGITA LOS CONTROLES!"
+		alert_label.text = "👐 ¡AGUANTANDO %s!\n[%s] %d%% — %s" % [
+			power_name.to_upper(), h_bar, int(clampf(hold_progress, 0.0, 1.0) * 100.0), prompt
 		]
 		return
 
@@ -1346,9 +1405,7 @@ func _update_hud(rem_time: float) -> void:
 		alert_label.text = "💥 ¡RIVAL INDEFENSO! IMPACTO DIRECTO\n%s [%s] %.1fs" % [power_name.to_upper(), bar, maxf(rem_time, 0.0)]
 	elif defender and is_instance_valid(defender) and bool(defender.get("is_player")):
 		var title: String = "¡%s ENTRANTE!" % power_name.to_upper()
-		if defender_is_defenseless:
-			title = "ESTAMPADO — SIN DEFENSA"
-		elif _reading_pause_timer > 0.0:
+		if _reading_pause_timer > 0.0:
 			title = "¡ELIGE DEFENSA! %.1fs" % _reading_pause_timer
 		alert_label.text = "%s%s  [%s]" % [zenkai_prefix, title, bar]
 	else:
@@ -1358,9 +1415,7 @@ func _update_hud(rem_time: float) -> void:
 
 
 func _build_visual_beam() -> void:
-	var p_low: String = power_name.to_lower()
-	var is_genki: bool = "genkidama" in p_low
-	var radius: float = (1.45 if is_genki else 0.72) if is_orb_super else (0.45 if tier >= 4 else 0.35)
+	var radius: float = (GenkidamaSkyOrbClass.compute_scaled_radius(genkidama_charge_ratio) if is_genkidama else 0.72) if is_orb_super else (0.45 if tier >= 4 else 0.35)
 
 	# 1. Cuerpo cilíndrico del haz (oculto si es Esfera Super como Big Bang / Genkidama)
 	beam_core_mesh = MeshInstance3D.new()

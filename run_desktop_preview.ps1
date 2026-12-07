@@ -1,6 +1,7 @@
 ﻿param(
     [switch]$Arena,
     [switch]$Play,
+    [switch]$Kami,
     [switch]$MeleeHud,
     [switch]$KiAura,
     [string]$Resolution = "1440x820"
@@ -14,6 +15,10 @@ if ($Arena -or $Play) {
     Write-Host "  Click I/D=Ki Blast | R=recarga | 1-4+Space=supers | H=determinacion | X=airbrake | B=hammer | N=hold rayo | F1=HUD" -ForegroundColor Gray
     Write-Host "  (zenkai_showcase es solo VFX/calibracion; combate = -Arena / -Play)" -ForegroundColor DarkYellow
     & $godot --xr-mode off --path $project --resolution $Resolution
+} elseif ($Kami) {
+    Write-Host "[DBZVR] PC Play/Test — Palacio de Kami (Zenkai 10_map, Desktop $Resolution, --xr-mode off)..." -ForegroundColor Cyan
+    Write-Host "  Controles: Tab=mouse | WASD=mover | Ctrl+WASD=Shunkan | V=melee | G=guardia | Z=Z-Vanish | Esc/P=menu" -ForegroundColor Gray
+    & $godot --xr-mode off --path $project --resolution $Resolution "res://kami_lookout_arena.tscn"
 } elseif ($MeleeHud) {
     Write-Host "[DBZVR] Abriendo Selector Interactivo de HUD Melee ($Resolution)..." -ForegroundColor Cyan
     & $godot --xr-mode off --path $project --resolution $Resolution "res://melee_hud_preview.tscn"

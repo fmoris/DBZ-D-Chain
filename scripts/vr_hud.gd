@@ -745,15 +745,22 @@ func _process(delta: float) -> void:
 			_scan_panel.visible = false
 			_hud_dirty = true
 
+	var cur_scene: Node = get_tree().current_scene if (is_inside_tree() and get_tree()) else null
+
 	# Cache LeftHand para háptica de Ki bajo
 	if _cached_xr_origin == null or not is_instance_valid(_cached_xr_origin):
-		_cached_xr_origin = get_node_or_null("/root/cell_games_arena/Player_XROrigin3D") as XROrigin3D
+		if cur_scene:
+			_cached_xr_origin = cur_scene.get_node_or_null("Player_XROrigin3D") as XROrigin3D
+		if _cached_xr_origin == null:
+			_cached_xr_origin = get_node_or_null("/root/cell_games_arena/Player_XROrigin3D") as XROrigin3D
 	if _cached_xr_origin and (_cached_left_ctrl == null or not is_instance_valid(_cached_left_ctrl)):
 		_cached_left_ctrl = _cached_xr_origin.get_node_or_null("LeftHand") as XRController3D
 
 	# Búsqueda dinámica única de la instancia del jugador
 	if player_instance == null or not is_instance_valid(player_instance):
-		var player = get_node_or_null("/root/cell_games_arena/Player_XROrigin3D/PlayerCharacterInstance")
+		var player: Node = cur_scene.get_node_or_null("Player_XROrigin3D/PlayerCharacterInstance") if cur_scene else null
+		if player == null:
+			player = get_node_or_null("/root/cell_games_arena/Player_XROrigin3D/PlayerCharacterInstance")
 		if player:
 			player_instance = player
 			player_instance.stats_changed.connect(_on_player_stats_changed)
@@ -770,7 +777,9 @@ func _process(delta: float) -> void:
 
 	# Búsqueda dinámica única del contrincante (Rival Scouter)
 	if enemy_instance == null or not is_instance_valid(enemy_instance):
-		var enemy = get_node_or_null("/root/cell_games_arena/EnemyCharacterInstance")
+		var enemy: Node = cur_scene.get_node_or_null("EnemyCharacterInstance") if cur_scene else null
+		if enemy == null:
+			enemy = get_node_or_null("/root/cell_games_arena/EnemyCharacterInstance")
 		if enemy:
 			enemy_instance = enemy
 
@@ -1025,12 +1034,13 @@ func _update_dbz_hud_elements(delta: float) -> void:
 		elif has_override:
 			_apply_pill_appearance(_status_override_text, _status_override_color, _status_override_color)
 		elif show_approach:
-			if app_pct >= 100:
-				_apply_pill_appearance("⚔️ ¡MELEE INMINENTE!", Color(1.0, 0.22, 0.12), Color(1.0, 0.16, 0.08, 0.98))
+			var engage_ready: bool = bool(player_instance.get("melee_engage_ready"))
+			if engage_ready or app_pct >= 100:
+				_apply_pill_appearance("⚔️ ¡GOLPEA PARA MELEE!", Color(1.0, 0.22, 0.12), Color(1.0, 0.16, 0.08, 0.98))
 			elif app_pct >= 80:
-				_apply_pill_appearance("⚔️ ¡ACERCAMIENTO CRÍTICO: %d%%!" % app_pct, Color(1.0, 0.38, 0.10), Color(1.0, 0.28, 0.08, 0.96))
+				_apply_pill_appearance("⚔️ ¡ZONA MELEE: %d%%!" % app_pct, Color(1.0, 0.38, 0.10), Color(1.0, 0.28, 0.08, 0.96))
 			else:
-				_apply_pill_appearance("⚔️ ACERCAMIENTO MELEE: %d%%" % app_pct, Color(1.0, 0.72, 0.22), Color(1.0, 0.65, 0.15, 0.92))
+				_apply_pill_appearance("⚔️ VENTANA MELEE: %d%%" % app_pct, Color(1.0, 0.72, 0.22), Color(1.0, 0.65, 0.15, 0.92))
 		elif state_changed:
 			_apply_pill_appearance("", Color.WHITE, Color.WHITE)
 

@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DBZVR — Manual de Cómo Jugar</title>
+  <meta name="description" content="Manual de combate VR: controles, Ki Blasts, melee, defensas, súper poderes, Beam Clash, transformaciones y Zenkai." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="manual.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html">DBZVR</a>
+    <nav class="nav">
+      <a href="#controles">Controles</a>
+      <a href="#economia">Ki &amp; BP</a>
+      <a href="#distancia">Ataques</a>
+      <a href="#melee">Melee</a>
+      <a href="#defensa">Defensa</a>
+      <a href="#eventos">Eventos</a>
+      <a href="#supers">Súpers</a>
+      <a href="#formas">Formas</a>
+      <a href="#faq">¿Qué hago si…?</a>
+      <a href="index.html">Info del juego</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="hero" id="inicio">
+      <p class="hero-kicker">META QUEST · OPENXR · 90 FPS</p>
+      <h1>CÓMO<br />JUGAR</h1>
+      <p>
+        Combate 1v1 en tiempo real sin barra de vida. Administra <strong>Ki</strong>, escala
+        <strong>Battle Power</strong>, entra a la cúpula melee, choca súper poderes y remata en
+        <strong>Estado Zenkai</strong>.
+      </p>
+      <div class="hero-actions">
+        <a class="btn btn-main" href="#controles">Empezar por controles</a>
+        <a class="btn btn-ghost" href="#faq">Guía rápida de decisiones</a>
+      </div>
+    </section>
+
+    <nav class="toc" aria-label="Índice del manual">
+      <a href="#controles">Controles<span>Mandos Quest</span></a>
+      <a href="#economia">Ki &amp; BP<span>Cómo se gana</span></a>
+      <a href="#libre">Fase libre<span>Mover / recargar</span></a>
+      <a href="#distancia">A distancia<span>Ki Blasts</span></a>
+      <a href="#melee">Melee<span>Secuencia + ataque</span></a>
+      <a href="#defensa">Defensa<span>Por tipo de golpe</span></a>
+      <a href="#eventos">Eventos lore<span>Cómo activarlos</span></a>
+      <a href="#supers">Súper poderes<span>Paso a paso</span></a>
+      <a href="#formas">Transformar<span>Furia / Zenkai</span></a>
+    </nav>
+
+    <!-- CONTROLES -->
+    <section id="controles">
+      <div class="section-head">
+        <h2>1. Controles</h2>
+        <p>Pensado para Meta Quest (mandos). Hand Tracking puro también funciona para recarga y guardia.</p>
+      </div>
+      <div class="panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Acción</th><th>Mandos</th><th>Notas</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Moverse</strong></td><td>Stick izq. o der. (4 direcciones)</td><td>Paso táctico de <code>3.0 m</code></td></tr>
+              <tr><td><strong>Subir / bajar</strong></td><td>Click stick der. / izq.</td><td>Salto vertical <code>2.0 m</code> (máx. <code>+9 m</code>)</td></tr>
+              <tr><td><strong>Recargar Ki</strong></td><td>Ambos gatillos al pecho → bajar a cintura</td><td>2 fases · <code>+24 Ki/s</code></td></tr>
+              <tr><td><strong>Guardia X</strong></td><td>Grip + Gatillo en ambos, puños cruzados</td><td>Mitiga ~85% daño BP</td></tr>
+              <tr><td><strong>Ki Blast</strong></td><td>Palma al frente + Gatillo (sin Grip)</td><td>Mantén ≥0.45 s para cargado</td></tr>
+              <tr><td><strong>Melee Dash</strong></td><td>1 puño Grip+Gatillo y lanza al frente</td><td>No cierres ambos a la vez</td></tr>
+              <tr><td><strong>Transformar</strong></td><td><code>A</code>/<code>X</code> o puños en cintura 1.2 s</td><td><code>B</code>/<code>Y</code> = volver a Base</td></tr>
+              <tr><td><strong>Menú</strong></td><td>Botón menú (mando izq.)</td><td>Pausa / opciones in-game</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          Scouter: retícula <strong>amarilla</strong> = fijado · <strong>naranja</strong> = guardia abierta / humo ·
+          <strong>violeta</strong> = rival en cráter.
+        </div>
+      </div>
+    </section>
+
+    <!-- ECONOMIA -->
+    <section id="economia">
+      <div class="section-head">
+        <h2>2. Ki, BP y victoria</h2>
+        <p>No hay HP. Ganas por dominio de Ki, presión de Battle Power y remate cinematográfico.</p>
+      </div>
+      <div class="grid-3">
+        <article class="panel stat">
+          <h3>Ki (0–100)</h3>
+          <ul>
+            <li>Combustible de dash, blasts, vanish, súpers y transformaciones.</li>
+            <li>Pasivo: <code>+1.0 Ki/s</code> tras 2 s sin gastar.</li>
+            <li>Recarga activa: <code>+24 Ki/s</code> (+BP hasta techo 60%).</li>
+            <li><strong>Último aliento:</strong> atacar con 0 Ki quema tu propio BP.</li>
+          </ul>
+        </article>
+        <article class="panel stat">
+          <h3>Battle Power</h3>
+          <ul>
+            <li><strong>Vegeta</strong> base 10.000 · máx base 20.000</li>
+            <li><strong>Goku</strong> base 9.000 · máx base 18.000</li>
+            <li>Pisos irreversibles: 25% → 50% → 75% → 85%</li>
+            <li>Las formas multiplican tu techo de BP</li>
+          </ul>
+        </article>
+        <article class="panel stat">
+          <h3>Cómo ganar</h3>
+          <ul>
+            <li><strong>K.O. Zenkai:</strong> Estado Zenkai + súper/finisher limpio.</li>
+            <li><strong>Agotamiento vital:</strong> BP rival a 0.</li>
+            <li>Quedarte en 0 Ki <em>no</em> te saca del combate; te deja vulnerable.</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- FASE LIBRE -->
+    <section id="libre">
+      <div class="section-head">
+        <h2>3. Fase libre</h2>
+        <p>Posicionamiento, lectura del scouter y prepararte para la siguiente secuencia.</p>
+      </div>
+      <div class="panel">
+        <div class="pill-row">
+          <span class="pill">Distancia mínima ~7.5 m</span>
+          <span class="pill cyan">Paso 3 m</span>
+          <span class="pill green">Recarga +24 Ki/s</span>
+        </div>
+        <ul>
+          <li>Usa pasos discretos para esquivar líneas de tiro y forzar ángulo.</li>
+          <li>Recarga solo cuando el rival está lejos, cegado en humo o recuperándose.</li>
+          <li>Si el HUD marca <strong>¡GOLPEA PARA MELEE!</strong>, la Ventana de Engagement está lista: el melee <em>no</em> arranca solo.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- DISTANCIA -->
+    <section id="distancia">
+      <div class="section-head">
+        <h2>4. Ataques a distancia</h2>
+        <p>Los Ki Blasts cortan recargas, drenan Ki y abren emboscadas con Cortina de Humo.</p>
+      </div>
+      <div class="panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Ataque</th><th>Cómo</th><th>Costo</th><th>Para qué</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Ki Blast rápido</strong></td>
+                <td>Brazo extendido + palma + Gatillo (sin Grip)</td>
+                <td><code>3.0 Ki</code> (<code>2.5</code> Vegeta)</td>
+                <td>Corta recarga · +1 stack de presión</td>
+              </tr>
+              <tr>
+                <td><strong>Ki Blast cargado</strong></td>
+                <td>Mantén Gatillo ≥0.45 s y suelta</td>
+                <td><code>9.0 Ki</code></td>
+                <td>Homing · +3 stacks · rompe poise de súper</td>
+              </tr>
+              <tr>
+                <td><strong>Desvío</strong></td>
+                <td>Manotazo limpio al proyectil</td>
+                <td><code>+12 Ki</code> · <code>+150 BP</code></td>
+                <td>Defensa ofensiva</td>
+              </tr>
+              <tr>
+                <td><strong>Devolución perfecta</strong></td>
+                <td>Manotazo frontal ≥2.2 m/s al cargado / último tiro</td>
+                <td><code>+12 Ki</code> · <code>+150 BP</code></td>
+                <td>Devuelve homing al tirador</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          Al saturar stacks sale <strong>Cortina de Humo</strong> (~1.6–2.2 s): Melee Dash gratis (0 Ki, +1/+2 golpes)
+          o súper con +25% velocidad de carga.
+        </div>
+      </div>
+    </section>
+
+    <!-- MELEE SECUENCIA + ATAQUE -->
+    <section id="melee">
+      <div class="section-head">
+        <h2>5. Secuencia melee completa</h2>
+        <p>Desde la entrada hasta el cierre de cúpula: qué pasa, en qué orden, y cómo golpear bien.</p>
+      </div>
+
+      <div class="panel">
+        <h3 style="color:var(--gold);margin-top:0;">Flujo de la secuencia</h3>
+        <div class="flow">
+          <span class="node">1. Entrar</span><span class="arrow">→</span>
+          <span class="node">2. Intro “¡TE TOCA ATACAR!”</span><span class="arrow">→</span>
+          <span class="node">3. Grabar golpes ⭕</span><span class="arrow">→</span>
+          <span class="node">4. Defensa rival ⬜</span><span class="arrow">→</span>
+          <span class="node">5. ¿Robo de turno?</span><span class="arrow">→</span>
+          <span class="node">6. Evento / Follow-Up / Separación</span>
+        </div>
+        <ol class="steps">
+          <li><strong>Abrir cúpula:</strong> cerca (~7.5–9 m) llena la Ventana de Engagement. Al 100% verás <em>¡GOLPEA PARA MELEE!</em> — lanza <strong>1 puño Grip+Gatillo</strong> al frente (<code>0 Ki</code> en ventana; <code>6 Ki</code> fuera). También puede abrirla la IA con Melee Rush o un chase aéreo.</li>
+          <li><strong>Pausa de intro (~0.45 s):</strong> aviso central. Aún no cuentan los golpes: arma el puño.</li>
+          <li><strong>Turno de ataque:</strong> aparecen <strong>⭕ círculos</strong> por zona. Declaras 4–7 golpes (hasta 8 con emboscada). El Ki se reserva al declarar y se cobra al resolverse la defensa.</li>
+          <li><strong>Turno de defensa:</strong> el rival ve <strong>⬜ cuadrados</strong> + aro de timing. Cada nota se resuelve una a una.</li>
+          <li><strong>Cambio de roles:</strong> si el defensor suma más de la mitad de puntos de dominio (<code>S_def &gt; N/2</code>), <strong>roba la ofensiva</strong>. Si no, el atacante sigue.</li>
+          <li><strong>Cierre:</strong> puede salir un evento lore, un lanzamiento → Follow-Up aéreo, o separación canónica (~8 m) de vuelta a fase libre.</li>
+        </ol>
+      </div>
+
+      <div class="panel" style="margin-top:0.9rem;">
+        <h3 style="color:var(--cyan);margin-top:0;">Cómo realizar cada ataque (paso a paso)</h3>
+        <p>Requisitos comunes: puño cerrado (<strong>Grip + Gatillo</strong>), recorrido ≥22 cm hacia la zona, velocidad mínima, y <strong>retraer ≥20 cm</strong> antes del siguiente golpe.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Golpe</th><th>Secuencia de gestos</th><th>Ki</th><th>Consejo</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Rápido</strong></td>
+                <td>1) Cierra Grip+Gatillo · 2) Golpea al instante (&lt;0.50 s) · 3) Retrae</td>
+                <td>−5 (−3.5 sónico)</td>
+                <td>Base del combo. Sónico: ≥2.85 m/s y ≥30 cm</td>
+              </tr>
+              <tr>
+                <td><strong>Cargado (Nv.2)</strong></td>
+                <td>1) Mantén puño 0.50–1.09 s (esfera crece) · 2) Lanza al ⬜ · 3) Retrae</td>
+                <td>−11 (−9.5 sónico)</td>
+                <td>Fuerza defensa pesada; abre Vanish/Parry/Choque</td>
+              </tr>
+              <tr>
+                <td><strong>V3 (Nv.3)</strong></td>
+                <td>1) Mantén ≥1.10 s · 2) Golpea arriba o al frente · 3) Sigue el combo</td>
+                <td>−16</td>
+                <td>No cancela el resto. Si entra limpio, programa lanzamiento al final</td>
+              </tr>
+              <tr>
+                <td><strong>Martillazo</strong></td>
+                <td>1) Ambos puños arriba ≥0.85 s · 2) Baja fuerte juntos sobre la zona</td>
+                <td>−22</td>
+                <td>Aro violeta. Rompe 1 mano. Limpio = estampa al suelo</td>
+              </tr>
+              <tr>
+                <td><strong>Potencia Suave / Sólido / Sónico</strong></td>
+                <td>Misma mecánica; la potencia sale de velocidad + recorrido</td>
+                <td>según carga</td>
+                <td>0.60× / 1.00× / 1.35×. Evita Suave: gasta Ki mal</td>
+              </tr>
+              <tr>
+                <td><strong>Cancelar</strong></td>
+                <td>Stick derecho atrás (↓) <em>antes</em> de haber pegado</td>
+                <td>0</td>
+                <td>Si vas a quedar seco para defender, cancela</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">Conectar golpes no te regala Ki; drena −6 / −12 / −16 al defensor. No bajes de 22 Ki al pasar a defender.</div>
+      </div>
+    </section>
+
+    <!-- DEFENSA POR TIPO -->
+    <section id="defensa">
+      <div class="section-head">
+        <h2>6. Cómo defenderse según el ataque</h2>
+        <p>El HUD te dice el tipo de nota. Elige la respuesta correcta o pierdes Ki / el turno.</p>
+      </div>
+
+      <div class="sem">
+        <div class="sem-card wait">
+          <h4>🔵 / 🟣 Espera (&gt;0.24 s)</h4>
+          <p>Aro grande. No spamees Gatillo (&gt;0.32 s bloquea Parry/Desvío). Guardia X y Vanish sí van.</p>
+        </div>
+        <div class="sem-card go">
+          <h4>🟢 ¡Ya! (0.14–0.24 s)</h4>
+          <p>Pulso háptico. Ventana de Desvío / Guardia / Choque según el golpe.</p>
+        </div>
+        <div class="sem-card parry">
+          <h4>🟡 Parry (≤0.14 s)</h4>
+          <p>Aro dorado. Mano en el ⬜ + Gatillo (sin brazo loco) = Parry Perfecto.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 style="color:var(--gold);margin-top:0;">Matriz: qué funciona contra cada golpe</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Ataque entrante</th>
+                <th>1 mano / Trigger</th>
+                <th>Parry dorado</th>
+                <th>Choque de puños</th>
+                <th>Z-Vanish</th>
+                <th>Guardia X</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>👊 Rápido / Jab</strong></td>
+                <td class="matrix-ok">Sí (+5 Ki)</td>
+                <td class="matrix-no">No</td>
+                <td class="matrix-no">No</td>
+                <td class="matrix-no">No</td>
+                <td class="matrix-ok">Sí</td>
+              </tr>
+              <tr>
+                <td><strong>⚡ Cargado</strong></td>
+                <td class="matrix-no">Rota (−6 Ki)</td>
+                <td class="matrix-ok">Sí</td>
+                <td class="matrix-ok">Sí</td>
+                <td class="matrix-ok">Sí (−14)</td>
+                <td class="matrix-ok">Sí (mejor opción segura)</td>
+              </tr>
+              <tr>
+                <td><strong>🔥 V3</strong></td>
+                <td class="matrix-no">Rota (−10 Ki)</td>
+                <td class="matrix-ok">Sí</td>
+                <td class="matrix-ok">Sí</td>
+                <td class="matrix-ok">Sí</td>
+                <td class="matrix-mid">Sí, pero chip alto</td>
+              </tr>
+              <tr>
+                <td><strong>🔨 Martillazo</strong></td>
+                <td class="matrix-no">Roto</td>
+                <td class="matrix-no">Roto</td>
+                <td class="matrix-no">Roto</td>
+                <td class="matrix-ok">Sí (prioridad)</td>
+                <td class="matrix-mid">Solo corta si tu BP &lt;1.25×</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:0.9rem;">
+        <h3 style="color:var(--cyan);margin-top:0;">Cómo ejecutar cada defensa</h3>
+        <ol class="steps">
+          <li><strong>Parry Perfecto:</strong> espera aro dorado → mano quieta sobre el ⬜ → pulsa <strong>solo Gatillo</strong>. +14 Ki, rival −10, robas turno + Z-Blink. En Furia puede activar Zenkai Comeback.</li>
+          <li><strong>Desvío 1 mano (rápido):</strong> en Verde/Dorado mete palma abierta en movimiento (≥0.45 m/s) <em>o</em> solo Gatillo sin Grip. Ideal vs jab.</li>
+          <li><strong>Choque de puños:</strong> en ⬜ (no martillo) lanza puño Grip+Trigger ≥0.85 m/s. Si tu BP ≥70%: 0 daño y −1 golpe al rival; puede abrir Choque Frenético.</li>
+          <li><strong>Z-Vanish:</strong> flick Stick izq/der en ventana (≤0.28 s). Solo vs Cargado / V3 / Martillo. −14 Ki. Puede abrir Guerra de Z-Vanish.</li>
+          <li><strong>Guardia X:</strong> ambos Grip+Gatillo cruzados al pecho (siempre). Chip 15%. Abusar (≥2 seguidos) puede abrir Desgarre de Guardia.</li>
+          <li><strong>Onda Explosiva:</strong> tras ≥2 hits sin bloquear y ≥22 Ki → abre brazos ≥75 cm + ambos Grips. Corta el combo y separa ~10 m (−22 Ki).</li>
+        </ol>
+        <div class="callout">Si llegas a <strong>0 Ki</strong> en melee, el rival gana 1 golpe imbloqueable central (~500 BP + lanzamiento).</div>
+      </div>
+    </section>
+
+    <!-- EVENTOS LORE -->
+    <section id="eventos">
+      <div class="section-head">
+        <h2>7. Cómo activar eventos / secuencias lore</h2>
+        <p>No se eligen en un menú: salen si cumples el disparador dentro de la cúpula. Luego hay un minijuego corto.</p>
+      </div>
+      <div class="panel">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Evento</th><th>Cómo se activa</th><th>Qué hacer</th><th>Premio</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Choque Frenético</strong></td>
+                <td>Choque de puños con BP competitivo y ambos ≥20 Ki</td><td>Golpea IZQ–DER sin parar (≥1.40 m/s)</td>
+                <td>650–950 BP · +10 Ki · ofensiva</td>
+              </tr>
+              <tr>
+                <td><strong>Caída del Meteoro</strong></td>
+                <td>Fin de combo ≥2 hits con Sónico o V3 arriba y ≥12 Ki</td>
+                <td>1) Stick ↑ / manos arriba (−12 Ki) · 2) Baja ambos puños al orbe</td>
+                <td>Cráter 3.5 s · +35% vel. súper · rival sin Vanish</td>
+              </tr>
+              <tr>
+                <td><strong>Guerra de Z-Vanish</strong></td>
+                <td>Vanish defensivo + atacante ≥18 Ki y BP ≥0.70×</td>
+                <td>Stick (12 Ki/salto, hasta 3) o Guardia X para plantarte</td>
+                <td>Patada 360 BP o separación</td>
+              </tr>
+              <tr>
+                <td><strong>Desgarre de Guardia</strong></td>
+                <td>≥2 Guardias X seguidas o defensor ≤22 Ki</td>
+                <td>Atacante: golpea orbe naranja · Defensor: brazos + Grips (−15)</td>
+                <td>Quiebre 1.6 s / 320 BP o repulsión 9 m</td>
+              </tr>
+              <tr>
+                <td><strong>Onda Explosiva</strong></td>
+                <td>En defensa tras ≥2 hits y ≥22 Ki</td>
+                <td>Abre brazos + 2 Grips</td>
+                <td>Corta combo · 160 BP · 10 m</td>
+              </tr>
+              <tr>
+                <td><strong>Intercambio Sónico</strong></td>
+                <td>Mitad de combo largo (≥3 hits, ≥2 sónicos o Furia) ≥15 Ki</td>
+                <td>Golpea orbe dorado (hasta 3 saltos, −6 Ki c/u) o Stick ↓ para salir</td>
+                <td>Hasta 3 hits extra por la arena</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="callout">
+          <strong>Follow-Up aéreo:</strong> si lanzas al rival, en ~4 s puedes lluvia de Ki Blasts, súper o <em>Meteor Chase</em> (8–12 Ki × escala de cadena) para reabrir cúpula aérea.
+          El defensor puede Air Brake, Vanish o <strong>B/Y Onda Expansiva (22 Ki)</strong> para cortar la cadena.
+        </div>
+      </div>
+    </section>
+
+    <!-- SUPERS -->
+    <section id="supers">
+      <div class="section-head">
+        <h2>8. Secuencia de súper ataques</h2>
+        <p>Desde la pose hasta el choque o el remate: pasos exactos para lanzar y para defender.</p>
+      </div>
+
+      <div class="panel">
+        <h3 style="color:var(--gold);margin-top:0;">Cómo lanzar un súper (secuencia universal)</h3>
+        <div class="flow">
+          <span class="node">Pose 0.18 s</span><span class="arrow">→</span>
+          <span class="node">Carga (mín. 0.45–0.65 s)</span><span class="arrow">→</span>
+          <span class="node">Empuje al frente</span><span class="arrow">→</span>
+          <span class="node">Haz / impacto / Clash</span>
+        </div>
+        <ol class="steps">
+          <li><strong>Ten Ki suficiente</strong> (28 / 35 / 45 según técnica) y no estés en cúpula / clash / follow-up bloqueado.</li>
+          <li><strong>Entra en la pose</strong> del personaje (ver pestañas) y mantén ~0.18 s para que el juego la reconozca.</li>
+          <li><strong>Carga:</strong> sostén la pose. Hay carga mínima (Galick/Kame ~0.45 s · Big Bang/Final Flash ~0.55 s · Genkidama ~0.65 s). Mientras cargas tienes Poise (absorbes algo hasta que te rompan).</li>
+          <li><strong>Dispara:</strong> empuja las manos / el haz al frente. Si el rival responde con súper → <strong>Beam Clash</strong>.</li>
+          <li><strong>Post-impacto:</strong> si no hay K.O. y te queda ≥15 Ki, puede abrirse ventana Post-Super Follow-Up (3 s) para perseguir con blasts o Meteor Chase.</li>
+        </ol>
+      </div>
+
+      <div class="tabs" role="tablist" style="margin-top:1rem;">
+        <button class="tab active" data-tab="veg">Vegeta — gestos</button>
+        <button class="tab" data-tab="gok">Goku — gestos</button>
+        <button class="tab" data-tab="bt">Si te disparan</button>
+        <button class="tab" data-tab="clash">Beam Clash</button>
+      </div>
+
+      <div class="tab-panel active panel" id="tab-veg">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Técnica</th><th>Ki</th><th>Secuencia de gestos</th><th>Notas</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>Galick Ho</strong></td>
+                <td>28</td>
+                <td>1) Ambos Grips juntos al costado/cadera · 2) Carga ≥0.45 s · 3) Empuja al frente</td>
+                <td>~1800 BP · Base+</td>
+              </tr>
+              <tr>
+                <td><strong>Big Bang Attack</strong></td>
+                <td>35</td>
+                <td>1) 1 brazo extendido, palma abierta + Grip <em>sin</em> Gatillo · 2) Carga ≥0.55 s manteniendo el frente · 3) Suelta/empuja</td>
+                <td>~3200 BP</td>
+              </tr>
+              <tr>
+                <td><strong>Final Flash</strong></td>
+                <td>45</td>
+                <td>1) Brazos en cruz T-Pose con Grips · 2) Carga ≥0.55 s · 3) Junta ambos al frente</td>
+                <td>Finisher · requiere SSJ+ o Zenkai</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-panel panel" id="tab-gok">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Técnica</th><th>Ki</th><th>Secuencia de gestos</th><th>Notas</th></tr></thead>
+            <tbody>
+              <tr>
+                <td><strong>Kamehameha</strong></td>
+                <td>28</td>
+                <td>1) Ambos Grips recogidos en la cadera · 2) Carga ≥0.45 s · 3) Empuja ambas manos al frente</td>
+                <td>~1800 BP · Base+</td>
+              </tr>
+              <tr>
+                <td><strong>Super Kamehameha</strong></td>
+                <td>45</td>
+                <td>Mismo gesto estando en SSJ+</td>
+                <td>Finisher Zenkai</td>
+              </tr>
+              <tr>
+                <td><strong>Genkidama</strong></td>
+                <td>45</td>
+                <td>1) Ambos brazos al cielo con Grips · 2) Carga ≥0.65 s · 3) Baja hacia el frente</td>
+                <td>~6000 BP · <strong>prohibida transformado</strong></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-panel panel" id="tab-bt">
+        <p>Al recibir un súper entra <strong>Bullet-Time</strong> (más largo si tienes ventaja de BP / Furia / Zenkai; muy corto en Cráter).</p>
+        <h3 style="color:var(--gold);">Matriz rápida de respuesta</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Situación</th><th>Respuesta</th><th>Cómo</th><th>Coste / premio</th></tr></thead>
+            <tbody>
+              <tr><td>Tienes ≥15 Ki y súper listo</td><td class="matrix-ok">Beam Clash</td><td>Entra en pose y dispara tu súper al frente</td><td>Ki del súper</td></tr>
+              <tr><td>Quieres esquivar (no cráter)</td><td class="matrix-ok">Z-Vanish</td><td>Flick Stick izq/der</td><td>−15 Ki</td></tr>
+              <tr><td>BP ≥70% del atacante</td><td class="matrix-ok">Desvío al cielo</td><td>Golpea la cabeza del haz &gt;2.0 m/s</td><td>+25 Ki · +300 BP (Comeback en Furia)</td></tr>
+              <tr><td>Sin ángulo / poco Ki</td><td class="matrix-mid">Aguantar con manos</td><td>Ambos Grips al frente sin Gatillo + agitar</td><td>−9 Ki/s</td></tr>
+              <tr><td>Último recurso</td><td class="matrix-mid">Guardia X</td><td>Puños cruzados Grip+Gatillo</td><td>Daño contenido</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tab-panel panel" id="tab-clash">
+        <h3 style="color:var(--cyan);margin-top:0;">Secuencia Beam Clash</h3>
+        <ol class="steps">
+          <li><strong>Entrada:</strong> ambos lanzan súper enfrentados → el tiempo baja a ~50% (~3.5–4 s).</li>
+          <li><strong>Postura:</strong> mantén ambos Grips con manos al frente. Si sueltas o bajas la pose ≥0.40 s, dejas de empujar.</li>
+          <li><strong>Empuje:</strong> agita ambos mandos y bombea ambos Gatillos. El haz se mueve físicamente hacia el perdedor (0.0 ↔ 1.0).</li>
+          <li><strong>Zenkai:</strong> tu empuje ×1.45. A 0 Ki entras en Último Aliento (quemas BP).</li>
+          <li><strong>Cierre:</strong> quien llega al extremo o domina al acabar el tiempo gana el impacto. Luego puede haber Post-Super Follow-Up.</li>
+        </ol>
+        <div class="callout" style="margin-top:0.8rem;">
+          <strong>Air Brake:</strong> si el impacto te lanza, agita ambos mandos hasta 100% antes de chocar con la muralla (Wall-Stick 0.65 s).
+        </div>
+      </div>
+    </section>
+
+    <!-- FORMAS -->
+    <section id="formas">
+      <div class="section-head">
+        <h2>9. Transformaciones, Furia y Zenkai</h2>
+        <p>Tú eliges cuándo transformar. El Despertar Límite solo desbloquea; no te cambia de forma solo.</p>
+      </div>
+      <div class="grid-2">
+        <article class="panel">
+          <h3 style="color:var(--gold);margin-top:0;">Desbloqueo</h3>
+          <ul>
+            <li><strong>Fase 1 (SSJ):</strong> ≥68% BP máx, o Limit Break si el rival ya transformó.</li>
+            <li><strong>Fase 2:</strong> en Fase 1+ y ≥78% máx, o Limit Break de Fase 2.</li>
+            <li><strong>Fase 3 / 4:</strong> Estado Zenkai (y piso ≥75% para la cúspide).</li>
+            <li><strong>Activar:</strong> <code>A</code>/<code>X</code> o cintura 1.2 s · <strong>Revertir:</strong> <code>B</code>/<code>Y</code>.</li>
+          </ul>
+          <div class="callout">Despertar Límite (≥40% atrás): prompt en pantalla. Tú decides el momento.</div>
+        </article>
+        <article class="panel">
+          <h3 style="color:var(--gold);margin-top:0;">Remontada</h3>
+          <ul>
+            <li><strong>Furia</strong> (≥30% atrás, 22% con Orgullo Saiyan): +100% recarga Ki · ×2 BP.</li>
+            <li><strong>Determinación</strong> (1×): en Furia, brazos al pecho solo Grips 2.8 s → +45 Ki · +25% déficit · Comeback.</li>
+            <li><strong>Zenkai Dominio:</strong> ≥40% de ventaja y transformado o Base ≥70%.</li>
+            <li><strong>Zenkai Comeback:</strong> Parry / desvío de súper / Determinación en Furia (1 intento de remate).</li>
+          </ul>
+        </article>
+      </div>
+      <div class="panel" style="margin-top:0.9rem;">
+        <div class="pill-row">
+          <span class="pill">Vegeta: SSJ → Super Vegeta → SSB → Ultra Ego</span>
+          <span class="pill cyan">Goku: SSJ → SSJ2 → SSB → Ultra Instinto</span>
+          <span class="pill danger">Genkidama solo en Base</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq">
+      <div class="section-head">
+        <h2>10. ¿Qué hago si…?</h2>
+        <p>Filtra por palabra clave: humo, parry, cráter, furia, sin ki, súper…</p>
+      </div>
+      <input id="faqSearch" class="search" type="search" placeholder="Buscar situación…" />
+      <div id="faqList">
+        <div class="faq" data-keys="recarga lejos blast"><strong>El rival recarga lejos</strong>Dispara Ki Blast rápido o cargado para cortarle la carga y sumar stacks.</div>
+        <div class="faq" data-keys="humo guardia abierta emboscada"><strong>Salió Cortina de Humo</strong>Melee Dash gratis (0 Ki, +1/+2 golpes) o súper con +25% carga.</div>
+        <div class="faq" data-keys="engagement melee cerca barra"><strong>Estoy cerca y la barra llegó a 100%</strong>No espera: lanza el puño (Grip+Gatillo). La cúpula no se abre sola.</div>
+        <div class="faq" data-keys="ki critico melee ataque"><strong>Ataco en melee con &lt;22 Ki</strong>Prioriza rápidos sónicos o cancela con Stick der. ↓ antes de pegar.</div>
+        <div class="faq" data-keys="defensa aro parry desvio"><strong>Defiendo y veo el golpe</strong>Espera Verde para desvío (+5 Ki) o Dorado para Parry (+14 Ki). Si te apuraste: Guardia X.</div>
+        <div class="faq" data-keys="combo recibido onda kiai"><strong>Recibo varios hits y tengo ≥22 Ki</strong>Abre brazos + ambos Grips → Onda Explosiva y corta el combo.</div>
+        <div class="faq" data-keys="crater meteoro super"><strong>Estrellé al rival en el cráter</strong>Carga súper al instante (+35% vel.). Él no tiene Z-Vanish ~3.5 s.</div>
+        <div class="faq" data-keys="furia determinacion comeback"><strong>Voy ≥30% atrás</strong>Busca Determinación (Grips al pecho 2.8 s) y remate Zenkai Comeback.</div>
+        <div class="faq" data-keys="despertar limite transformar"><strong>Vi “Despertar Límite”</strong>La forma ya está desbloqueada. Actívala con A/X o cintura cuando quieras.</div>
+        <div class="faq" data-keys="air brake vuelo muralla"><strong>Me lanzaron volando</strong>Agita ambos mandos hasta 100% antes de chocar con la muralla.</div>
+        <div class="faq" data-keys="beam clash empujar"><strong>Estoy en Beam Clash</strong>Mantén Grips al frente, agita y bombea gatillos. No sueltes la pose.</div>
+        <div class="faq" data-keys="martillazo vanish defensa"><strong>Viene un Martillazo</strong>No uses 1 mano, Parry ni Choque. Prioridad: Z-Vanish con Stick. Guardia X solo si tu BP es claramente inferior (&lt;1.25×).</div>
+        <div class="faq" data-keys="rapido jab defensa"><strong>Viene un jab/rápido</strong>Desvío 1 mano (Trigger o palma) o Guardia X. Parry/Choque/Vanish no aplican.</div>
+        <div class="faq" data-keys="super lanzar pose carga"><strong>Quiero lanzar un súper</strong>Pose 0.18 s → carga mínima → empuje al frente. Mira la pestaña de tu personaje para el gesto exacto.</div>
+        <div class="faq" data-keys="meteoro crater activar"><strong>Quiero activar Caída del Meteoro</strong>Cierra un combo con ≥2 hits incluyendo Sónico o V3 arriba y ≥12 Ki; luego Stick ↑ y martilla el orbe.</div>
+      </div>
+    </section>
+
+    <footer>
+      <span>DBZVR · Manual de combate VR</span>
+      <span><a href="index.html">Volver a la info del juego</a> · Fuente: <code>TUTORIAL_MECANICAS_DBZVR.md</code></span>
+    </footer>
+  </main>
+
+  <script>
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.tab;
+        document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll(".tab-panel").forEach((p) => {
+          p.classList.toggle("active", p.id === "tab-" + id);
+        });
+      });
+    });
+
+    const search = document.getElementById("faqSearch");
+    const items = Array.from(document.querySelectorAll("#faqList .faq"));
+    search.addEventListener("input", () => {
+      const q = search.value.trim().toLowerCase();
+      items.forEach((el) => {
+        const hay = (el.dataset.keys + " " + el.textContent).toLowerCase();
+        el.style.display = !q || hay.includes(q) ? "" : "none";
+      });
+    });
+  </script>
+</body>
+</html>

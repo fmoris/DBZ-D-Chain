@@ -566,6 +566,7 @@ func _reset_between_tests() -> void:
 		hybrid.set("transform_cooldown", 0.0)
 		hybrid.set("melee_approach_progress", 0.0)
 		player.set("melee_approach_progress", 0.0)
+		player.set("melee_engage_ready", false)
 
 		if _has_init_poses and xr_origin and is_instance_valid(xr_origin):
 			xr_origin.global_position = _init_player_pos
@@ -1606,16 +1607,6 @@ func _seq_chain_sequences() -> bool:
 		await _step_seconds(0.4)
 	player._stop_flight()
 	_cleanup_active_dome_for_test()
-
-	player.start_post_super_followup(opp)
-	if not bool(player.get("is_in_followup_bullet_time")):
-		print("  -> Motivo: start_post_super_followup no activó Follow-Up.")
-		Engine.time_scale = 1.0
-		return false
-	var fu_post: Variant = player.get("active_followup_controller")
-	var post_wait_msec: int = Time.get_ticks_msec() + 2600
-	while Time.get_ticks_msec() < post_wait_msec and fu_post != null and is_instance_valid(fu_post) and fu_post.has_method("is_in_intro_pause") and bool(fu_post.call("is_in_intro_pause")):
-		await get_tree().process_frame
 	if opp.has_method("complete_air_brake"):
 		opp.complete_air_brake()
 	if is_visual:

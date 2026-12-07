@@ -66,10 +66,11 @@ Se despliega una **Cortina de Humo** y el Scouter avisa **`💥 ¡GUARDIA RIVAL 
 
 ---
 
-## 3. Fase 2 — Acercamiento (`Melee Dash`)
+## 3. Fase 2 — Acercamiento (`Melee Dash` + Ventana de Engagement)
 
+* **Ventana de Engagement:** si estás cerca del rival (≈`7.5–9 m`) en Fase Libre válida, se llena una barra. Al **100%** el HUD dice **¡GOLPEA PARA MELEE!** — **no** abre la cúpula sola (evita incoherencias si alguien vuela o rebota cerca).
 * **Cómo activarlo:** Cierra **1 puño (`Grip + Gatillo`)** cerca del pecho/hombro (etapa de armado) y **lánzalo hacia adelante** con el rival fijado en tu Scouter. *(No cierres los dos puños a la vez o el juego priorizará recarga/transformación).*
-* **Costo:** **10.0 Ki** (o **0 Ki** si entras durante una apertura de Cortina de Humo).
+* **Costo:** **6.0 Ki** de dash (o **0 Ki** si la Ventana está lista, hay Cortina de Humo, o apertura gratuita).
 * **Peligro durante el vuelo:**
   * Si recibes un **Ki Blast Rápido** de un rival muy superior (`ratio >= 1.5`) o un **Ki Blast Cargado** (salvo que tú tengas Super Armor por `>= 1.5x BP`), tu Dash se corta y quedas brevemente aturdido (`0.35 s`).
   * Al llegar a distancia de combate cuerpo a cuerpo se abre la **Cúpula Holográfica de Melee**.
@@ -194,14 +195,14 @@ Cuando un ataque pesado o Martillazo te manda volando a gran velocidad:
 ### A) Transformaciones
 | Personaje | Fases (Multiplicador BP · Drenaje Ki/s) | Requisitos de Desbloqueo | Controles |
 | :--- | :--- | :--- | :--- |
-| **Vegeta** | **SSJ (`x2.0` · `2.1/s`)** ➔ **Super Vegeta (`x3.5` · `3.2/s`)** ➔ **SSB (`x5.0` · `4.4/s`)** ➔ **Ultra Ego (`x8.0` · `5.5/s`)** | • **Fase 1:** `>=75%` BP máx, bajar a `<=78%` BP base o entrar en Furia<br>• **Fase 2:** Ya en Fase 1+ y `>=85%` máx, `<=68%` base o Furia<br>• **Fase 3:** Entrar en **Estado Zenkai**<br>• **Fase 4:** En Fase 3+ con **Zenkai** o piso **`>=75%`** | • **Avanzar forma:** Botón **`A` / `X`** *o* mantener **Puños en la cintura (`Grip+Gatillo`) `1.2 s`**.<br>• **Revertir a Base:** Botón **`B` / `Y`**. |
+| **Vegeta** | **SSJ (`x2.0` · `2.1/s`)** ➔ **Super Vegeta (`x3.5` · `3.2/s`)** ➔ **SSB (`x5.0` · `4.4/s`)** ➔ **Ultra Ego (`x8.0` · `5.5/s`)** | • **Fase 1:** `>=68%` BP máx combatiente, o Despertar Límite si el rival ya transformó<br>• **Fase 2:** Ya en Fase 1+ y `>=78%` máx, o Limit Break si el rival alcanzó Fase 2<br>• **Fase 3:** Entrar en **Estado Zenkai**<br>• **Fase 4:** En Fase 3+ con **Zenkai** o piso **`>=75%`** | • **Avanzar forma:** Botón **`A` / `X`** *o* mantener **Puños en la cintura (`Grip+Gatillo`) `1.2 s`**.<br>• **Revertir a Base:** Botón **`B` / `Y`**.<br>• **Despertar Límite** (`>=40%` atrás): **solo desbloquea**; tú activas la forma. |
 | **Goku** | **SSJ (`x2.0` · `1.8/s`)** ➔ **SSJ2 (`x3.5` · `2.8/s`)** ➔ **SSB (`x5.0` · `4.0/s`)** ➔ **Ultra Instinto (`x8.0` · `5.5/s`)** | Mismos criterios de combate | *(Recuerda: Goku NO puede usar Genkidama transformado).* |
 
 ### B) Estados de Remontada (`Furia`, `Determinación` y `Zenkai`)
 * **🔥 Furia (Comeback Pasivo):** Se activa si estás **`>= 30%` atrás en BP** *(o `22%` con el buff Orgullo Saiyan de Vegeta)*. Duplica velocidad de **Recarga Ki (`+100%`)**, **duplica ganancia de BP** y te da **`+0.35`** en ratio de `Ki Blasts`.
 * **🌟 Momento de Determinación (1 vez por combate):** Mientras estés en **Furia**, cruza **ambos brazos al pecho apretando solo `Grips` (SIN Gatillos)** durante **`2.8 s`** sin recibir golpes pesados ➔ otorga **`+45 Ki`**, **`+25%` de tu déficit de BP** y despierta **Zenkai Comeback**.
 * **⚡ Estado Zenkai:**
-  * **Por Dominio:** Liderar en **`>= 40%` BP** y estar **`>= 75%`** de tu BP máximo activo.
+  * **Por Dominio:** Liderar en **`>= 40%` BP** y estar transformado **o** en Base con **`>= 70%`** de tu BP máximo activo.
   * **Por Comeback (1 intento heroico):** Al lograr **Parry Perfecto en Melee**, **Desvío de Súper con la mano** o **Determinación** estando en Furia. Tienes **1 oportunidad** de rematar con Súper/Finisher; si fallas, quedas penalizado con `0 Ki` y mitad de BP.
 
 ### C) Las 7 Mini-Escenas Dramáticas Contextuales
