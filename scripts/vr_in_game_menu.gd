@@ -22,12 +22,18 @@ var menu_mesh: MeshInstance3D = null
 var button_panels: Array[Panel] = []
 var button_labels: Array[Label] = []
 
+const STAGE_DEFS: Array[Dictionary] = [
+	{ "name": "ARENA DE CELL", "scene": "res://cell_games_arena.tscn" },
+	{ "name": "PALACIO DE KAMI", "scene": "res://kami_lookout_arena.tscn" }
+]
+
 const BUTTON_DEFS = [
 	{ "id": 0, "title": "🥋 CAMBIAR LUCHADOR (VEGETA ⇄ GOKU)", "desc": "Alternar entre Vegeta y Goku en tiempo real", "action": "swap_character" },
-	{ "id": 1, "title": "⚔️ DIFICULTAD IA: NORMAL", "desc": "Alternar nivel táctico del rival (Entrenamiento / Normal / Z-Hard)", "action": "cycle_difficulty" },
-	{ "id": 2, "title": "📖 MOSTRAR / OCULTAR GUÍA", "desc": "Alternar panel holográfico de técnicas y gestos", "action": "toggle_guide" },
-	{ "id": 3, "title": "🔄 RESETEAR COMBATE", "desc": "Reiniciar el combate actual desde el inicio", "action": "reset" },
-	{ "id": 4, "title": "🎯 CALIBRAR VISTA VR", "desc": "Centrar posición y orientación física del visor", "action": "calibrate" }
+	{ "id": 1, "title": "🌍 ESCENARIO: ARENA DE CELL ➔ PALACIO DE KAMI", "desc": "Cambiar de escenario en vivo (Arena de Cell / Palacio de Kami)", "action": "swap_stage" },
+	{ "id": 2, "title": "⚔️ DIFICULTAD IA: NORMAL", "desc": "Alternar nivel táctico del rival (Entrenamiento / Normal / Z-Hard)", "action": "cycle_difficulty" },
+	{ "id": 3, "title": "📖 MOSTRAR / OCULTAR GUÍA", "desc": "Alternar panel holográfico de técnicas y gestos", "action": "toggle_guide" },
+	{ "id": 4, "title": "🔄 RESETEAR COMBATE", "desc": "Reiniciar el combate actual desde el inicio", "action": "reset" },
+	{ "id": 5, "title": "🎯 CALIBRAR VISTA VR", "desc": "Centrar posición y orientación física del visor", "action": "calibrate" }
 ]
 
 
@@ -70,7 +76,7 @@ func _build_scouter_menu_ui() -> void:
 	# 1. Crear SubViewport 2D de alta resolución (1024x768)
 	sub_viewport = SubViewport.new()
 	sub_viewport.name = "MenuSubViewport"
-	sub_viewport.size = Vector2i(1024, 768)
+	sub_viewport.size = Vector2i(1024, 830)
 	sub_viewport.transparent_bg = true
 	sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(sub_viewport)
@@ -105,7 +111,7 @@ func _build_scouter_menu_ui() -> void:
 
 	var vbox = VBoxContainer.new()
 	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vbox.add_theme_constant_override("separation", 12)
+	vbox.add_theme_constant_override("separation", 10)
 	main_panel.add_child(vbox)
 
 	# 4. Título Estilo Dragon Ball Scouter
@@ -140,7 +146,7 @@ func _build_scouter_menu_ui() -> void:
 	for i in range(BUTTON_DEFS.size()):
 		var def = BUTTON_DEFS[i]
 		var btn_panel = Panel.new()
-		btn_panel.custom_minimum_size = Vector2(0, 82)
+		btn_panel.custom_minimum_size = Vector2(0, 74)
 
 		var btn_style = StyleBoxFlat.new()
 		btn_style.bg_color = Color(0.02, 0.08, 0.06, 0.85)
@@ -186,7 +192,7 @@ func _build_scouter_menu_ui() -> void:
 	menu_mesh = MeshInstance3D.new()
 	menu_mesh.name = "MenuQuadMesh"
 	var quad = QuadMesh.new()
-	quad.size = Vector2(1.05, 0.78)
+	quad.size = Vector2(1.05, 0.85)
 	menu_mesh.mesh = quad
 
 	var mat = StandardMaterial3D.new()
@@ -371,6 +377,9 @@ func _activate_action(action_name: String) -> void:
 			_execute_character_swap()
 			_refresh_dynamic_labels()
 
+		"swap_stage":
+			_execute_stage_swap()
+
 		"cycle_difficulty":
 			_cycle_ai_difficulty()
 			_refresh_dynamic_labels()
@@ -412,10 +421,15 @@ func _refresh_dynamic_labels() -> void:
 		var opp_name: String = "GOKU" if "VEGETA" in p_name else "VEGETA"
 		button_labels[0].text = "🥋 CAMBIAR LUCHADOR (%s ➔ %s)" % [p_name, opp_name]
 
-	if button_labels.size() > 1 and enemy:
+	if button_labels.size() > 1:
+		var cur_stage_idx: int = _get_current_stage_index()
+		var next_stage_idx: int = (cur_stage_idx + 1) % STAGE_DEFS.size()
+		button_labels[1].text = "🌍 ESCENARIO: %s ➔ %s" % [STAGE_DEFS[cur_stage_idx]["name"], STAGE_DEFS[next_stage_idx]["name"]]
+
+	if button_labels.size() > 2 and enemy:
 		var ai_ctrl: Node = enemy.get_node_or_null("CombatAIController")
 		if ai_ctrl and ai_ctrl.has_method("get_difficulty_label"):
-			button_labels[1].text = "⚔️ DIFICULTAD IA: %s" % ai_ctrl.get_difficulty_label()
+			button_labels[2].text = "⚔️ DIFICULTAD IA: %s" % ai_ctrl.get_difficulty_label()
 
 	if sub_viewport and is_instance_valid(sub_viewport):
 		sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE if is_open else SubViewport.UPDATE_DISABLED
@@ -483,3 +497,27 @@ func _cycle_ai_difficulty() -> void:
 	ai_ctrl.set_difficulty(next_diff)
 	var label_str: String = ai_ctrl.get_difficulty_label() if ai_ctrl.has_method("get_difficulty_label") else str(next_diff)
 	print("[VRInGameMenu] ⚔️ Dificultad IA cambiada a: %s" % label_str)
+
+
+func _get_current_stage_index() -> int:
+	if not is_inside_tree() or not get_tree() or not get_tree().current_scene:
+		return 0
+	var cur_path: String = str(get_tree().current_scene.scene_file_path)
+	for i in range(STAGE_DEFS.size()):
+		if STAGE_DEFS[i]["scene"] == cur_path:
+			return i
+	return 0
+
+
+func _execute_stage_swap() -> void:
+	if not is_inside_tree() or not get_tree():
+		return
+	var next_idx: int = (_get_current_stage_index() + 1) % STAGE_DEFS.size()
+	var target_stage: Dictionary = STAGE_DEFS[next_idx]
+	var target_scene: String = str(target_stage["scene"])
+	if not ResourceLoader.exists(target_scene):
+		push_warning("[VRInGameMenu] Escenario no encontrado: %s" % target_scene)
+		return
+	print("[VRInGameMenu] 🌍 Cambiando escenario a %s (%s)..." % [target_stage["name"], target_scene])
+	toggle_menu()
+	get_tree().call_deferred("change_scene_to_file", target_scene)

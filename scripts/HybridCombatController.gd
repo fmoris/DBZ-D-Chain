@@ -135,9 +135,10 @@ const MIN_ALLOWED_DISTANCE: float = 7.5 # Distancia mínima táctica en Modo Lib
 const MAX_VERTICAL_HEIGHT: float = 9.0 # Límite superior de vuelo en metros
 const MELEE_APPROACH_RANGE: float = 9.0
 const MELEE_DECAY_RANGE: float = 10.5
+## Cache local; SoT de progreso/ready = CharacterInstance.melee_approach_progress / melee_engage_ready
 var melee_approach_progress: float = 0.0
 var _approach_haptic_80_sent: bool = false
-var _approach_full_hold: float = -1.0
+var _engage_prompt_sent: bool = false
 var step_cooldown: float = 0.0
 var vertical_step_cooldown: float = 0.0
 var right_stick_flicked: bool = false
@@ -363,6 +364,9 @@ func _process(delta: float) -> void:
 	if was_in_melee_minigame:
 		was_in_melee_minigame = false
 		melee_cooldown = 0.5
+		melee_approach_progress = 0.0
+		_approach_haptic_80_sent = false
+		_engage_prompt_sent = false
 		left_punch_cocked = false
 		right_punch_cocked = false
 		must_release_super_buttons = true
@@ -373,6 +377,9 @@ func _process(delta: float) -> void:
 		right_is_charging = false
 		is_charging_ki = false
 		ki_prep_phase = false
+		if player and is_instance_valid(player):
+			player.set("melee_approach_progress", 0.0)
+			player.set("melee_engage_ready", false)
 		if gesture_tree:
 			gesture_tree._reset_to_idle()
 
@@ -446,42 +453,94 @@ func _is_exclusive_combat_sequence_active(player: Node) -> bool:
 	return false
 
 
+func _melee_engagement_gates_ok(player: Node, opp: Node3D) -> bool:
+	if not player or not is_instance_valid(player) or not opp or not is_instance_valid(opp):
+		return false
+	if bool(player.get("is_match_over")):
+		return false
+	if is_charging_ki or ki_prep_phase or current_super_state != SuperPowerState.IDLE:
+		return false
+	if bool(player.get("is_in_bullet_time")) or bool(player.get("is_in_followup_bullet_time")):
+		return false
+	if bool(player.get("is_in_beam_sequence")) or bool(player.get("is_in_beam_clash")):
+		return false
+	if bool(opp.get("is_in_bullet_time")) or bool(opp.get("is_in_followup_bullet_time")):
+		return false
+	if bool(opp.get("is_in_beam_sequence")) or bool(opp.get("is_in_beam_clash")):
+		return false
+	# Anti-incoherencia: no armar ventana si alguien vuela, cae o está indefenso
+	if bool(player.get("is_knocked_back")) or bool(player.get("is_ballistic_launch")) or bool(player.get("is_flying_to_opponent")):
+		return false
+	if bool(opp.get("is_knocked_back")) or bool(opp.get("is_ballistic_launch")) or bool(opp.get("is_flying_to_opponent")):
+		return false
+	if player.has_method("is_airborne_incapacitated") and player.is_airborne_incapacitated():
+		return false
+	if opp.has_method("is_airborne_incapacitated") and opp.is_airborne_incapacitated():
+		return false
+	# Escudo de separación post-cúpula / repulsión de proximidad
+	var p_prox: float = float(player.get("_proximity_repulsion_cooldown")) if player.get("_proximity_repulsion_cooldown") != null else 0.0
+	var o_prox: float = float(opp.get("_proximity_repulsion_cooldown")) if opp.get("_proximity_repulsion_cooldown") != null else 0.0
+	if p_prox > 0.0 or o_prox > 0.0:
+		return false
+	return true
+
+
+func _sync_melee_approach_to_player(player: Node) -> void:
+	if not player or not is_instance_valid(player):
+		return
+	player.set("melee_approach_progress", melee_approach_progress)
+	if melee_approach_progress < 1.0:
+		player.set("melee_engage_ready", false)
+		_engage_prompt_sent = false
+
+
+func _arm_melee_engagement_window(player: Node, opp: Node3D) -> void:
+	if not player or not is_instance_valid(player):
+		return
+	if bool(player.get("melee_engage_ready")):
+		return
+	player.set("melee_engage_ready", true)
+	player.set("melee_approach_progress", 1.0)
+	melee_approach_progress = 1.0
+	CombatActionBus.emit_action(CombatActionBus.MELEE_ENGAGE, {
+		"dist_xz": player.global_position.distance_to(opp.global_position) if opp and is_instance_valid(opp) else -1.0
+	})
+	if not _engage_prompt_sent:
+		_engage_prompt_sent = true
+		_pulse_haptic(left_controller, 120.0, 0.45, 0.08)
+		_pulse_haptic(right_controller, 120.0, 0.45, 0.08)
+		var dd: DramaticDirector = DramaticDirector.get_active(get_tree())
+		if dd and dd.has_method("show_center_prompt") and not is_sequence_prompt_locked(player as Node3D):
+			dd.show_center_prompt("¡ENTRADA MELEE!", "Puño + Grip+Trigger", Color(1.0, 0.35, 0.12), 1.10, 2)
+
+
 func _process_melee_approach_bar(delta: float, player: Node) -> void:
-	if not player or not is_instance_valid(player) or bool(player.get("is_match_over")):
-		_approach_full_hold = -1.0
+	# Ventana de Engagement: llena por proximidad, NUNCA auto-inicia cúpula (exige dash/rush).
+	var opp: Node3D = null
+	if player and is_instance_valid(player) and player.has_method("_get_opponent"):
+		opp = player._get_opponent()
+
+	if not _melee_engagement_gates_ok(player, opp):
 		_approach_haptic_80_sent = false
 		melee_approach_progress = maxf(melee_approach_progress - delta * 0.35, 0.0)
-		if player and is_instance_valid(player):
-			player.set("melee_approach_progress", melee_approach_progress)
-		return
-
-	if is_charging_ki or ki_prep_phase or current_super_state != SuperPowerState.IDLE or bool(player.get("is_in_followup_bullet_time")):
-		_approach_full_hold = -1.0
-		_approach_haptic_80_sent = false
-		melee_approach_progress = maxf(melee_approach_progress - delta * 0.25, 0.0)
-		player.set("melee_approach_progress", melee_approach_progress)
-		return
-
-	var opp: Node3D = player._get_opponent() if player.has_method("_get_opponent") else null
-	if not opp or not is_instance_valid(opp) or bool(opp.get("is_in_bullet_time")) or (opp.has_method("is_airborne_incapacitated") and opp.is_airborne_incapacitated()):
-		_approach_full_hold = -1.0
-		_approach_haptic_80_sent = false
-		melee_approach_progress = maxf(melee_approach_progress - delta * 0.25, 0.0)
-		player.set("melee_approach_progress", melee_approach_progress)
+		_sync_melee_approach_to_player(player)
 		return
 
 	var p_xz := Vector2(player.global_position.x, player.global_position.z)
 	var o_xz := Vector2(opp.global_position.x, opp.global_position.z)
 	var dist_xz: float = p_xz.distance_to(o_xz)
 
-	if dist_xz <= MELEE_APPROACH_RANGE:
+	if dist_xz <= MELEE_APPROACH_RANGE and melee_cooldown <= 0.0:
 		var closeness: float = clampf((MELEE_APPROACH_RANGE - dist_xz) / 4.0, 0.0, 1.0)
 		var fill_rate: float = lerpf(0.14, 0.34, closeness)
 		melee_approach_progress = minf(melee_approach_progress + fill_rate * delta, 1.0)
 	elif dist_xz > MELEE_DECAY_RANGE:
 		melee_approach_progress = maxf(melee_approach_progress - delta * 0.18, 0.0)
+		if melee_approach_progress <= 0.0:
+			_approach_haptic_80_sent = false
 
 	player.set("melee_approach_progress", melee_approach_progress)
+
 	if melee_approach_progress >= 0.80:
 		if not _approach_haptic_80_sent:
 			_approach_haptic_80_sent = true
@@ -489,27 +548,12 @@ func _process_melee_approach_bar(delta: float, player: Node) -> void:
 			_pulse_haptic(right_controller, 92.0, 0.24, 0.05)
 	elif melee_approach_progress < 0.72:
 		_approach_haptic_80_sent = false
-	if melee_approach_progress < 1.0:
-		_approach_full_hold = -1.0
-	elif melee_cooldown <= 0.0:
-		if _approach_full_hold < 0.0:
-			_approach_full_hold = 0.12
-		_approach_full_hold -= delta
-		if _approach_full_hold > 0.0:
-			player.set("melee_approach_progress", 1.0)
-			return
-		_approach_full_hold = -1.0
-		_approach_haptic_80_sent = false
-		melee_approach_progress = 0.0
-		player.set("melee_approach_progress", 0.0)
-		var bp_p: float = maxf(float(player.get("current_np")) if player.get("current_np") != null else 10000.0, 100.0)
-		var bp_e: float = maxf(float(opp.get("current_np")) if opp.get("current_np") != null else 10000.0, 100.0)
-		var p_atk_prob: float = clampf(bp_p / (bp_p + bp_e), 0.30, 0.70)
-		var player_attacks: bool = randf() < p_atk_prob
-		if player_attacks and player.has_method("_start_melee_bullet_time"):
-			player._start_melee_bullet_time(opp)
-		elif not player_attacks and opp.has_method("_start_melee_bullet_time"):
-			opp._start_melee_bullet_time(player)
+
+	if melee_approach_progress >= 1.0 and melee_cooldown <= 0.0:
+		_arm_melee_engagement_window(player, opp)
+	else:
+		player.set("melee_engage_ready", false)
+		_engage_prompt_sent = false
 
 
 func _update_body_space_metrics(player: Node) -> void:
@@ -1355,7 +1399,10 @@ func _process_super_powers(delta: float) -> void:
 				target_display = "Kamehameha"
 
 		if target_tech != "":
-			if not _is_super_tech_usable(player, target_tech):
+			var can_use_target: bool = _is_super_tech_usable(player, target_tech)
+			if target_tech == "genkidama" and player and player.has_method("can_launch_genkidama") and player.can_launch_genkidama():
+				can_use_target = true
+			if not can_use_target:
 				candidate_super_tech = ""
 				candidate_hold_timer = 0.0
 				if super_unusable_warn_cooldown <= 0.0:
@@ -1387,6 +1434,20 @@ func _process_super_powers(delta: float) -> void:
 				current_super_state = SuperPowerState.CHARGING
 				super_power_type = target_tech
 				super_charge_timer = 0.0
+				if target_tech == "genkidama" and player and player.has_method("get_or_create_genkidama_orb"):
+					var cfg_g0: KiEconomyConfig = KiEconomyConfig.get_default()
+					var existing_g: Node3D = player.get_active_genkidama_orb()
+					if existing_g == null:
+						var init_ki_g: float = float(cfg_g0.genkidama_initial_ki_cost) if cfg_g0.get("genkidama_initial_ki_cost") != null else 8.0
+						var init_res: Dictionary = player.consume_ki_or_life_force(init_ki_g)
+						if not bool(init_res.get("success", false)):
+							_reset_super_state()
+							return
+					var g_orb: Node3D = player.get_or_create_genkidama_orb()
+					g_orb.call("set_gathering", player.can_gather_genkidama())
+					var full_g0: float = float(cfg_g0.genkidama_full_charge_sec) if cfg_g0.get("genkidama_full_charge_sec") != null else 4.5
+					super_charge_timer = float(g_orb.get("charge_ratio")) * full_g0
+					super_locked_haptic = bool(g_orb.call("can_launch"))
 				CombatActionBus.emit_action(CombatActionBus.SUPER_START, {"tech": target_tech})
 				VoiceCombatManager.notify_super_charge_started(target_tech)
 				super_phase1_anchor_z = (l_local_z if l_grip else r_local_z) if target_tech == "big_bang" else avg_local_z
@@ -1521,6 +1582,18 @@ func _process_super_powers(delta: float) -> void:
 		if player and is_instance_valid(player) and player.has_method("get_super_charge_full_sec"):
 			full_charge = player.get_super_charge_full_sec(super_power_type)
 		var min_fire_time: float = full_charge * 0.55
+		if super_power_type == "genkidama":
+			var cfg_g1: KiEconomyConfig = KiEconomyConfig.get_default()
+			full_charge = float(cfg_g1.genkidama_full_charge_sec) if cfg_g1.get("genkidama_full_charge_sec") != null else 4.5
+			var min_r_g: float = float(cfg_g1.genkidama_min_launch_ratio) if cfg_g1.get("genkidama_min_launch_ratio") != null else 0.50
+			min_fire_time = full_charge * min_r_g
+			if player and is_instance_valid(player) and player.has_method("get_or_create_genkidama_orb"):
+				var orb_h: Node3D = player.get_or_create_genkidama_orb()
+				if buttons_held and float(orb_h.get("charge_ratio")) < 1.0 and player.can_gather_genkidama() and player.current_ki > 0.0:
+					var ki_tot_g: float = float(cfg_g1.genkidama_charge_ki_total) if cfg_g1.get("genkidama_charge_ki_total") != null else 42.0
+					player.consume_ki(minf(player.current_ki, (ki_tot_g / maxf(full_charge, 0.5)) * eff_dt))
+					orb_h.call("add_charge", eff_dt, full_charge)
+				super_charge_timer = float(orb_h.get("charge_ratio")) * full_charge
 		if super_charge_timer > full_charge * 1.35:
 			super_charge_timer = full_charge * 1.35
 
@@ -1602,7 +1675,25 @@ func _process_super_powers(delta: float) -> void:
 		if buttons_held:
 			return
 
-		# POSIBILIDAD B: Se soltaron los botones -> Validar Fase 2 o cancelar
+		# POSIBILIDAD B: Se soltaron los botones -> Validar Fase 2 o pausar/cancelar
+		if super_power_type == "genkidama":
+			if super_charge_timer >= min_fire_time and in_phase2_window:
+				_execute_super_fire(super_power_type)
+				return
+			if player and is_instance_valid(player) and player.has_method("pause_genkidama_orb"):
+				player.pause_genkidama_orb()
+			var orb_p: Node3D = player.get_active_genkidama_orb() if (player and player.has_method("get_active_genkidama_orb")) else null
+			var pct_sky: int = int(roundf(float(orb_p.get("charge_ratio")) * 100.0)) if orb_p != null else 0
+			if gesture_tree:
+				if gesture_tree.has_signal("phase_changed"):
+					gesture_tree.emit_signal("phase_changed", "☁️ GENKIDAMA EN CIELO (%d%%)" % pct_sky)
+				if gesture_tree.has_signal("gesture_logged"):
+					gesture_tree.emit_signal("gesture_logged", "☁️ Genkidama suspendida en el cielo (%d%%). Alza brazos para seguir cargando o lanzar (>=50%%)." % pct_sky, "info")
+				gesture_tree._reset_to_idle()
+			super_cooldown = 0.20
+			_reset_super_state()
+			return
+
 		if super_charge_timer >= min_fire_time:
 			if in_phase2_window:
 				_execute_super_fire(super_power_type)
@@ -1693,7 +1784,11 @@ func _execute_super_fire(tech_name: String) -> void:
 		if player.is_in_zenkai_state:
 			ki_req = minf(ki_req, maxf(player.current_ki, 30.0))
 
-		var res: Dictionary = player.consume_ki_or_life_force(ki_req)
+		# Genkidama paga su Ki progresivamente al cargar el orbe en el cielo (no cobrar doble al lanzar)
+		var res: Dictionary = { "success": true, "is_life_sacrifice": false, "sacrificed_np": 0.0 }
+		var prepaid_genki: bool = tech_name == "genkidama" and player.has_method("get_active_genkidama_orb") and player.get_active_genkidama_orb() != null
+		if not prepaid_genki:
+			res = player.consume_ki_or_life_force(ki_req)
 		if res.get("is_life_sacrifice", false):
 			var lost_np = int(res.get("sacrificed_np", 0.0))
 			print("[HybridCombatController] [ÚLTIMO ALIENTO] ¡Quemaste %d BP para forzar la técnica %s!" % [lost_np, tech_display_name])
@@ -2059,6 +2154,7 @@ func _process_melee_punches() -> void:
 
 func _execute_melee_punch(controller: XRController3D) -> void:
 	var player: Node = gesture_tree._get_player_instance() if gesture_tree else null
+	var used_engage_window: bool = false
 	# Si ya estamos en Bullet-Time cuerpo a cuerpo, el golpe impacta la cúpula táctica
 	if player and player.get("is_in_bullet_time"):
 		melee_cooldown = 0.45
@@ -2090,7 +2186,9 @@ func _execute_melee_punch(controller: XRController3D) -> void:
 		if not opp_m and get_tree() and get_tree().current_scene:
 			opp_m = get_tree().current_scene.find_child("EnemyCharacterInstance", true, false)
 		var free_opening: bool = (not is_followup_chase) and opp_m != null and is_instance_valid(opp_m) and player.has_method("has_free_melee_opening_against") and player.has_free_melee_opening_against(opp_m)
-		if free_opening:
+		var engage_ready: bool = (not is_followup_chase) and bool(player.get("melee_engage_ready"))
+		# Ventana de Engagement: dash gratuito una vez mientras ready
+		if free_opening or engage_ready:
 			dash_cost = 0.0
 		if curr_ki < dash_cost:
 			melee_cooldown = 0.6
@@ -2103,6 +2201,14 @@ func _execute_melee_punch(controller: XRController3D) -> void:
 			return
 		if dash_cost > 0.0 and player.has_method("consume_ki"):
 			player.consume_ki(dash_cost)
+		# Consumir ventana de engagement al iniciar dash
+		if engage_ready:
+			used_engage_window = true
+			player.set("melee_engage_ready", false)
+			player.set("melee_approach_progress", 0.0)
+			melee_approach_progress = 0.0
+			_engage_prompt_sent = false
+			_approach_haptic_80_sent = false
 
 	_reset_super_state()
 	left_charge_time = 0.0
@@ -2124,7 +2230,10 @@ func _execute_melee_punch(controller: XRController3D) -> void:
 		gesture_tree._cleanup_ki_blast_charge_sphere(1)
 		gesture_tree._hide_aim_reticle()
 		gesture_tree._trigger_action("melee_attack")
-	CombatActionBus.emit_action(CombatActionBus.PUNCH, {"hand": "left" if controller == left_controller else "right"})
+	CombatActionBus.emit_action(CombatActionBus.PUNCH, {
+		"hand": "left" if controller == left_controller else "right",
+		"engage_window": used_engage_window
+	})
 	_pulse_haptic(controller, 180.0, 0.90, 0.18)
 
 

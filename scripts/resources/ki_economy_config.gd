@@ -108,8 +108,6 @@ static var _cached: KiEconomyConfig = null
 
 @export_group("Secuencias Encadenadas (Manga Chain Loop)")
 @export var chain_ki_cost_step: float = 0.18
-@export var post_super_followup_min_ki: float = 12.0
-@export var post_super_followup_duration: float = 3.2
 @export var followup_launch_ki_bonus: float = 14.0
 @export var followup_crash_ki_bonus: float = 18.0
 @export var followup_melee_cost: float = 12.0
@@ -125,6 +123,15 @@ static var _cached: KiEconomyConfig = null
 @export var followup_barrage_max_shots: int = 12
 @export var followup_barrage_duration: float = 2.2
 @export var followup_hammer_window_sec: float = 1.1
+
+@export_group("Genkidama Persistente en el Cielo (Canon)")
+@export_range(0.25, 0.90) var genkidama_min_launch_ratio: float = 0.50
+@export var genkidama_initial_ki_cost: float = 8.0
+@export var genkidama_charge_ki_total: float = 42.0
+@export var genkidama_full_charge_sec: float = 4.5
+@export var genkidama_persist_grace_sec: float = 25.0
+@export var genkidama_decay_per_sec: float = 0.04
+@export var genkidama_struggle_bp_ratio: float = 0.90
 
 
 static func get_default() -> KiEconomyConfig:

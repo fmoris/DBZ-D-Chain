@@ -3,6 +3,7 @@
 Experiencia de combate **1v1 en Realidad Virtual en tiempo real** inspirada en *Dragon Ball Z*, *Dragon Ball Legends* y *Yu Yu Hakusho: Tokubetsu Hen*, diseñada para **Meta Quest (OpenXR)** a **90 FPS** con soporte híbrido para **mandos Quest** y **Hand Tracking biométrico (26 huesos)**.
 
 🌐 **GitHub Pages (Web + Manual Interactivo):** <https://fmoris.github.io/DBVR/>  
+🎮 **Cómo Jugar (HTML):** [docs/manual.html](docs/manual.html) · en Pages: <https://fmoris.github.io/DBVR/manual.html>  
 📘 **Manual completo en Markdown:** [TUTORIAL_MECANICAS_DBZVR.md](TUTORIAL_MECANICAS_DBZVR.md)
 
 ---
@@ -16,7 +17,8 @@ Experiencia de combate **1v1 en Realidad Virtual en tiempo real** inspirada en *
 * **Furia, Determinación y Zenkai:**
   * **Furia (`>= 30%` déficit de BP):** Duplica la recarga de Ki (`+100%`) y ganancia de BP (`x2`).
   * **Momento de Determinación (1× por combate):** Brazos cruzados al pecho (`Grips`, `2.8 s`) ➔ `+45 Ki`, `+25%` del déficit de BP y **Zenkai Comeback**.
-  * **Estado Zenkai:** Por **Dominio** (`>= 40%` ventaja y `>= 75%` máx.) o **Comeback** (1 intento heroico de K.O. tras Parry Perfecto, Desvío de Súper o Determinación).
+  * **Estado Zenkai:** Por **Dominio** (`>= 40%` ventaja y transformado o Base `>= 70%` máx.) o **Comeback** (1 intento heroico de K.O. tras Parry Perfecto, Desvío de Súper o Determinación).
+  * **Despertar Límite:** si vas `>= 40%` atrás y el rival ya transformó, **desbloqueas** la forma; el jugador la activa con **A/X o cintura** (la IA sí puede auto-transformar).
 
 ### 2. Personajes y Transformaciones
 | Luchador | Base / Máx BP | Transformaciones (Multiplicador · Drenaje Ki/s) | Técnicas Características |

@@ -367,59 +367,36 @@ func _process(_delta: float) -> bool:
 	e_def.set("vulnerability_state", 0)
 	Engine.time_scale = 1.0
 
-	# 10. Post-Super / Beam Clash chain gates & Defense -> Attack reversals
-	# 10a. start_post_super_followup gates (low Ki, max chain depth 6, valid pass)
+	# 10. SuperBeam direct_hit & BeamClash resolution close the chain cleanly (return to Free Phase, no Follow-Up)
 	p_atk.set("is_match_over", false)
 	e_def.set("is_match_over", false)
-	p_atk.set("current_ki", 5.0)
-	p_atk.set("combat_chain_depth", 0)
-	if not _check(not bool(p_atk.call("start_post_super_followup", e_def)), "start_post_super_followup blocked below min Ki (12)"): return true
-	p_atk.set("current_ki", 40.0)
-	p_atk.set("combat_chain_depth", 6)
-	if not _check(not bool(p_atk.call("start_post_super_followup", e_def)), "start_post_super_followup blocked at chain_depth == 6"): return true
-	p_atk.set("combat_chain_depth", 2)
-	if not _check(bool(p_atk.call("start_post_super_followup", e_def)), "start_post_super_followup succeeds with Ki >= 12 & depth < 6"): return true
-	var post_fu: Node3D = p_atk.get("active_followup_controller") as Node3D
-	if not _check(post_fu != null and bool(post_fu.call("is_in_intro_pause")), "Post-super follow-up starts in 1s intro pause"): return true
-	post_fu.call("_finish_sequence", "post_super_test_done", false)
-	post_fu.free()
-	e_def.set("vulnerability_state", 0)
-	Engine.time_scale = 1.0
-
-	# 10b. SuperBeam direct_hit ballistic launch + survives beam free
 	p_atk.set("current_ki", 50.0)
-	p_atk.set("combat_chain_depth", 0)
+	p_atk.set("combat_chain_depth", 3)
+	e_def.set("combat_chain_depth", 2)
 	var beam_hit := beam_s.new() as Node3D
 	test_scene.add_child(beam_hit)
 	beam_hit.call("setup", p_atk, e_def, "Kamehameha", Color(0.2, 0.7, 1.0), 900.0, 3, Vector3.ZERO)
 	beam_hit.call("_resolve_direct_hit")
 	if not _check(bool(e_def.get("is_ballistic_launch")), "SuperBeam direct hit launches defender ballistically"): return true
 	beam_hit.call("_cleanup_and_finish", "direct_hit", 900.0)
-	var sb_fu: Node3D = p_atk.get("active_followup_controller") as Node3D
-	if not _check(sb_fu != null and is_instance_valid(sb_fu) and bool(sb_fu.call("is_in_intro_pause")), "SuperBeam direct hit starts post-super Follow-Up"): return true
+	var sb_fu: Variant = p_atk.get("active_followup_controller")
+	if not _check((sb_fu == null or not is_instance_valid(sb_fu)) and int(p_atk.get("combat_chain_depth")) == 0 and int(e_def.get("combat_chain_depth")) == 0, "SuperBeam direct hit closes chain without opening Follow-Up"): return true
 	beam_hit.free()
-	if not _check(Engine.time_scale <= 0.01 and is_instance_valid(sb_fu), "Freeing SuperBeam does NOT clobber post-super 1s pause"): return true
-	sb_fu.call("_finish_sequence", "sb_fu_done", false)
-	sb_fu.free()
 	e_def.set("is_ballistic_launch", false)
 	e_def.set("vulnerability_state", 0)
 	Engine.time_scale = 1.0
 
-	# 10c. BeamClash winner follow-up reversal (defender wins clash)
 	var clash_s: GDScript = load("res://scripts/BeamClashController.gd") as GDScript
 	var clash := clash_s.new() as Node3D
 	test_scene.add_child(clash)
 	e_def.set("combat_chain_depth", 3)
-	p_atk.set("combat_chain_depth", 0)
+	p_atk.set("combat_chain_depth", 2)
 	p_atk.set("current_ki", 50.0)
 	clash.call("setup", e_def, p_atk, "Kamehameha", Color(0.2, 0.7, 1.0), "Galick Ho", Color(0.8, 0.2, 1.0), 5.5, 1800.0, 1800.0, 1.0, 1.0)
 	clash.call("_resolve_clash", p_atk, e_def, "Galick Ho")
-	var cl_fu: Node3D = p_atk.get("active_followup_controller") as Node3D
-	if not _check(bool(e_def.get("is_ballistic_launch")) and int(e_def.get("combat_chain_depth")) == 0 and cl_fu != null and is_instance_valid(cl_fu), "BeamClash defender win launches attacker & opens reversed Follow-Up"): return true
+	var cl_fu: Variant = p_atk.get("active_followup_controller")
+	if not _check(bool(e_def.get("is_ballistic_launch")) and int(e_def.get("combat_chain_depth")) == 0 and int(p_atk.get("combat_chain_depth")) == 0 and (cl_fu == null or not is_instance_valid(cl_fu)), "BeamClash win launches loser & closes chain cleanly to Free Phase"): return true
 	clash.free()
-	if not _check(Engine.time_scale <= 0.01, "Freeing BeamClash does NOT clobber reversed Follow-Up pause"): return true
-	cl_fu.call("_finish_sequence", "clash_fu_done", false)
-	cl_fu.free()
 	e_def.set("is_ballistic_launch", false)
 	e_def.set("vulnerability_state", 0)
 	Engine.time_scale = 1.0
