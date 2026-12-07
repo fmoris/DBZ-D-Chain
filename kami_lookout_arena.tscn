@@ -1,0 +1,81 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/KamiLookoutStage.gd" id="1_kami_stage"]
+[ext_resource type="Script" path="res://xr_setup.gd" id="2_uqtep"]
+[ext_resource type="Script" path="res://scripts/character_instance.gd" id="4_c7tww"]
+[ext_resource type="Resource" path="res://resources/goku_zenkai.tres" id="5_vmgen"]
+[ext_resource type="PackedScene" path="res://vr_hud.tscn" id="5_vrhud"]
+[ext_resource type="Script" path="res://scripts/GesturePhaseTree.gd" id="6_gesturetree"]
+[ext_resource type="Texture2D" path="res://assets/images/background.png" id="9_bgtexture"]
+[ext_resource type="Resource" path="res://resources/vegeta_zenkai.tres" id="11_11cuc"]
+[ext_resource type="Script" path="res://scripts/DramaticDirector.gd" id="13_dramatic"]
+[ext_resource type="PackedScene" path="res://assets/stages/kami_lookout/kami_lookout.glb" id="14_kami_glb"]
+
+[sub_resource type="PanoramaSkyMaterial" id="PanoramaSkyMaterial_kami"]
+panorama = ExtResource("9_bgtexture")
+
+[sub_resource type="Sky" id="Sky_kami"]
+sky_material = SubResource("PanoramaSkyMaterial_kami")
+
+[sub_resource type="Environment" id="Environment_kami"]
+background_mode = 2
+sky = SubResource("Sky_kami")
+ambient_light_source = 3
+ambient_light_color = Color(0.68, 0.78, 0.9, 1)
+ambient_light_sky_contribution = 0.35
+ambient_light_energy = 0.55
+tonemap_mode = 3
+tonemap_exposure = 0.85
+ssao_enabled = false
+fog_enabled = false
+
+[node name="kami_lookout_arena" type="Node3D"]
+
+[node name="KamiLookoutStage" type="Node3D" parent="."]
+script = ExtResource("1_kami_stage")
+
+[node name="KamiLookoutGLB" parent="KamiLookoutStage" instance=ExtResource("14_kami_glb")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="Player_XROrigin3D" type="XROrigin3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 4)
+script = ExtResource("2_uqtep")
+
+[node name="XRCamera3D" type="XRCamera3D" parent="Player_XROrigin3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.15, 0)
+far = 1500.0
+
+[node name="LeftHand" type="XRController3D" parent="Player_XROrigin3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.3, 1.15, -0.4)
+tracker = &"left_hand"
+
+[node name="RightHand" type="XRController3D" parent="Player_XROrigin3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.3, 1.15, -0.4)
+tracker = &"right_hand"
+
+[node name="PlayerCharacterInstance" type="Node3D" parent="Player_XROrigin3D"]
+script = ExtResource("4_c7tww")
+character_data = ExtResource("11_11cuc")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_kami")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.76604444, -0.45451948, 0.45451948, 0, 0.70710677, 0.70710677, -0.6427876, -0.5416752, 0.5416752, 0, 0, 0)
+light_color = Color(1, 0.95, 0.86, 1)
+light_energy = 0.62
+shadow_enabled = true
+
+[node name="VRHUD" parent="." instance=ExtResource("5_vrhud")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.35, 1.35, 2.8)
+
+[node name="GesturePhaseTree" type="Node" parent="."]
+script = ExtResource("6_gesturetree")
+
+[node name="EnemyCharacterInstance" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.501, -4.5)
+script = ExtResource("4_c7tww")
+character_data = ExtResource("5_vmgen")
+
+[node name="DramaticDirector" type="Node3D" parent="."]
+script = ExtResource("13_dramatic")

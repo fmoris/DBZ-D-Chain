@@ -15,7 +15,10 @@ var tech_def: String = "Galick Ho"
 var color_atk: Color = Color(0.2, 0.8, 1.0)
 var color_def: Color = Color(0.9, 0.2, 1.0)
 
-# Balance dinámico del choque: 0.0 (Gana atacante), 0.5 (Centro exacto), 1.0 (Gana defensor)
+# Balance dinámico del choque: CLASH_WIN_ATK_RATIO (Gana atacante), 0.5 (Centro), CLASH_WIN_DEF_RATIO (Gana defensor)
+const CLASH_WIN_ATK_RATIO: float = 0.05
+const CLASH_WIN_DEF_RATIO: float = 0.95
+
 var clash_ratio: float = 0.5
 var clash_timer: float = 0.0
 var atk_beam_damage: float = 1800.0
@@ -24,22 +27,19 @@ var _atk_empty_time: float = 0.0
 var _def_empty_time: float = 0.0
 var clash_duration: float = 3.5
 var is_active: bool = false
+var is_orb_struggle: bool = false
+var orb_struggle_scale: float = 1.45
 
 # Nodos visuales del choque
 var clash_sphere: Node3D = null
 var clash_light: OmniLight3D = null
 var beam_mesh_atk: MeshInstance3D = null
 var beam_mesh_def: MeshInstance3D = null
-var beam_inner_atk: MeshInstance3D = null
-var beam_inner_def: MeshInstance3D = null
-var shockwave_mesh: MeshInstance3D = null
 var header_label: Label3D = null
 var clash_bar_root: Node3D = null
 var clash_player_fill: MeshInstance3D = null
 var clash_enemy_fill: MeshInstance3D = null
 var clash_divider_spark: MeshInstance3D = null
-var clash_player_mat: StandardMaterial3D = null
-var clash_enemy_mat: StandardMaterial3D = null
 
 # Audio 3D del choque
 var audio_loop: AudioStreamPlayer3D = null
@@ -48,8 +48,6 @@ var audio_clash_impact: AudioStreamPlayer3D = null
 # Detección de bombeo y empuje físico VR con manos hacia adelante
 var prev_l_trig: bool = false
 var prev_r_trig: bool = false
-var prev_l_grip: bool = false
-var prev_r_grip: bool = false
 var _prev_l_hand_pos: Vector3 = Vector3.ZERO
 var _prev_r_hand_pos: Vector3 = Vector3.ZERO
 var _cached_desktop_sim: Node = null
@@ -73,13 +71,10 @@ func _ctrl_float(ctrl: XRController3D, action: StringName) -> float:
 	return XRInputUtil.axis_float(ctrl, action, _cached_desktop_sim, _cached_left_ctrl)
 
 
-func _ctrl_vec2(ctrl: XRController3D, action: StringName) -> Vector2:
-	return XRInputUtil.axis_vec2(ctrl, action, _cached_desktop_sim, _cached_left_ctrl)
 var _prev_l_vel: Vector3 = Vector3.ZERO
 var _prev_r_vel: Vector3 = Vector3.ZERO
 var _hand_track_init: bool = false
 var _physical_push_cd: float = 0.0
-var _is_burning_bp_in_clash: bool = false
 var _in_phase2_pose: bool = true
 var _player_desist_timer: float = 0.0
 var clash_hud_anchor: Node3D = null
@@ -90,6 +85,26 @@ var _last_clash_card_key: String = ""
 
 const KiBeamShader = preload("res://shaders/ki_beam.gdshader")
 const ShockwaveShader = preload("res://shaders/shockwave.gdshader")
+
+
+static func evaluate_clash_resolution(
+	p_clash_ratio: float,
+	p_atk_empty_time: float,
+	p_def_empty_time: float,
+	p_clash_timer: float,
+	p_clash_duration: float
+) -> String:
+	if p_clash_ratio <= CLASH_WIN_ATK_RATIO:
+		return "attacker"
+	if p_clash_ratio >= CLASH_WIN_DEF_RATIO:
+		return "defender"
+	if p_atk_empty_time >= 0.45 and p_def_empty_time < 0.45:
+		return "defender"
+	if p_def_empty_time >= 0.45 and p_atk_empty_time < 0.45:
+		return "attacker"
+	if p_clash_timer >= p_clash_duration:
+		return "attacker" if p_clash_ratio < 0.5 else "defender"
+	return ""
 
 
 func _clash_bonus_for(fighter: Node3D, tech_name: String) -> float:
@@ -111,7 +126,9 @@ func setup(
 	p_atk_damage: float = 1800.0,
 	p_def_damage: float = 1800.0,
 	p_atk_charge: float = 1.0,
-	p_def_charge: float = 1.0
+	p_def_charge: float = 1.0,
+	p_is_orb_struggle: bool = false,
+	p_orb_scale: float = 1.45
 ) -> void:
 	attacker = p_attacker
 	defender = p_defender
@@ -121,6 +138,8 @@ func setup(
 	color_def = p_color_def
 	clash_duration = p_duration
 	clash_timer = 0.0
+	is_orb_struggle = p_is_orb_struggle
+	orb_struggle_scale = maxf(p_orb_scale, 0.85)
 
 	# Ventaja inicial calculada con BP + carga + potencia de cada Super Poder
 	var bp_atk: float = maxf(float(attacker.get("current_np")) if (attacker and attacker.get("current_np") != null) else 10000.0, 100.0)
@@ -129,8 +148,8 @@ func setup(
 	var def_bonus: float = _clash_bonus_for(defender, p_tech_def)
 	var power_atk: float = bp_atk * (1.0 + clampf(p_atk_charge, 0.2, 3.0) * 0.25) * clampf(p_atk_damage / 1800.0, 0.7, 2.5) * atk_bonus
 	var power_def: float = bp_def * (1.0 + clampf(p_def_charge, 0.2, 3.0) * 0.25) * clampf(p_def_damage / 1800.0, 0.7, 2.5) * def_bonus
-	var advantage: float = clampf((power_def - power_atk) / maxf(power_atk + power_def, 1.0), -0.45, 0.45)
-	clash_ratio = clampf(0.5 + advantage, 0.08, 0.92)
+	var advantage: float = clampf((power_def - power_atk) / maxf(power_atk + power_def, 1.0), -0.36, 0.36)
+	clash_ratio = clampf(0.5 + advantage, 0.14, 0.86)
 	atk_beam_damage = p_atk_damage
 	def_beam_damage = p_def_damage
 	is_active = true
@@ -148,7 +167,8 @@ func setup(
 
 	var dd_bc: DramaticDirector = DramaticDirector.get_active(get_tree()) if is_inside_tree() else null
 	if dd_bc and dd_bc.has_method("show_center_prompt"):
-		dd_bc.show_center_prompt("¡CHOQUE DE PODERES!", "EMPUJA CON AMBAS MANOS", Color(1.0, 0.88, 0.20), 0.95, 3)
+		var title_p: String = "¡FORCEJEO DE GENKIDAMA!" if is_orb_struggle else "¡CHOQUE DE PODERES!"
+		dd_bc.show_center_prompt(title_p, "EMPUJA CON AMBAS MANOS", Color(1.0, 0.88, 0.20), 0.95, 3)
 
 	print("[BeamClash] ¡CHOQUE DE PODERES INICIADO! %s vs %s. Duración estimada: %.1fs" % [
 		tech_atk, tech_def, clash_duration
@@ -169,6 +189,8 @@ func _process(delta: float) -> void:
 	# 2. Procesar resistencia de la IA
 	_process_ai_resistance(real_delta)
 
+	clash_ratio = clampf(clash_ratio, CLASH_WIN_ATK_RATIO, CLASH_WIN_DEF_RATIO)
+
 	# 3. Actualizar geometría y posición de los rayos y la esfera central
 	_update_beam_transforms()
 	_update_hud()
@@ -180,7 +202,6 @@ func _process(delta: float) -> void:
 	# 4. Pulsos hápticos continuos a los mandos del jugador
 	_apply_continuous_clash_haptics()
 
-	clash_ratio = clampf(clash_ratio, 0.02, 0.98)
 	_apply_exhaustion_or_timeout_surge(real_delta)
 
 
@@ -219,14 +240,12 @@ func _process_player_inputs(real_delta: float) -> void:
 		did_pulse = true
 	prev_l_trig = l_trig
 	prev_r_trig = r_trig
-	prev_l_grip = l_grip
-	prev_r_grip = r_grip
 
 	# 2. Medir agitación enérgica de los controles en espacio local del XROrigin3D (inmune a vibración/movimiento de cámara)
 	if _physical_push_cd > 0.0:
 		_physical_push_cd -= real_delta
 	var shake_mag: float = 0.0
-	if l_ctrl and r_ctrl and l_ctrl.get_is_active() and r_ctrl.get_is_active() and real_delta > 0.0001:
+	if ctrls_live and real_delta > 0.0001:
 		var orig_basis: Basis = origin.global_transform.basis.orthonormalized()
 		var l_loc: Vector3 = l_ctrl.position
 		var r_loc: Vector3 = r_ctrl.position
@@ -242,15 +261,14 @@ func _process_player_inputs(real_delta: float) -> void:
 		_prev_r_hand_pos = r_loc
 		_hand_track_init = true
 
-	_is_burning_bp_in_clash = false
 	if _in_phase2_pose:
 		_player_desist_timer = 0.0
 	else:
 		_player_desist_timer += real_delta
 		return
 
-	var p_ki_check: float = float(player.get("current_ki")) if player.get("current_ki") != null else 0.0
-	if p_ki_check <= 0.0:
+	var p_ki: float = float(player.get("current_ki")) if player.get("current_ki") != null else 0.0
+	if p_ki <= 0.0:
 		return
 
 	var push_power: float = 0.0
@@ -268,30 +286,14 @@ func _process_player_inputs(real_delta: float) -> void:
 	if VoiceCombatManager.is_shouting():
 		push_power *= (1.0 + 0.15 * VoiceCombatManager.get_shout_intensity())
 
-	# 3. Consumo de Ki; si Ki llega a 0, permite seguir compitiendo gastando BP (Último Aliento)
 	var ki_cost: float = (11.0 * real_delta if is_shaking else 0.0) + (2.5 if did_pulse else 0.0)
-	var p_ki: float = float(player.get("current_ki")) if player.get("current_ki") != null else 0.0
-	if p_ki > 0.0:
-		if player.has_method("consume_ki"):
-			player.consume_ki(minf(p_ki, ki_cost))
-	else:
-		_is_burning_bp_in_clash = true
-		var bp_burn: float = maxf(ki_cost * 38.0, 25.0 * real_delta)
-		var p_np: float = float(player.get("current_np")) if player.get("current_np") != null else 0.0
-		var new_np: float = maxf(p_np - bp_burn, 0.0)
-		player.set("current_np", new_np)
-		if player.has_method("_notify_stats"):
-			player._notify_stats()
-		if new_np <= 0.0:
-			var opp_win: Node3D = defender if player == attacker else attacker
-			var opp_tech: String = tech_def if player == attacker else tech_atk
-			_resolve_clash(opp_win, player, opp_tech)
-			return
+	if player.has_method("consume_ki"):
+		player.consume_ki(minf(p_ki, ki_cost))
 
 	if player == attacker:
-		clash_ratio = maxf(clash_ratio - push_power, 0.0)
+		clash_ratio = maxf(clash_ratio - push_power, CLASH_WIN_ATK_RATIO)
 	else:
-		clash_ratio = minf(clash_ratio + push_power, 1.0)
+		clash_ratio = minf(clash_ratio + push_power, CLASH_WIN_DEF_RATIO)
 
 	if _physical_push_cd <= 0.0:
 		_physical_push_cd = 0.20
@@ -311,18 +313,15 @@ func _apply_exhaustion_or_timeout_surge(real_delta: float) -> void:
 	_def_empty_time = _def_empty_time + real_delta if def_collapsed else 0.0
 
 	if atk_collapsed and not def_collapsed:
-		clash_ratio = minf(clash_ratio + 0.35 * real_delta, 0.98)
-		if _atk_empty_time >= 0.45:
-			_resolve_clash(defender, attacker, tech_def)
+		clash_ratio = minf(clash_ratio + 0.35 * real_delta, CLASH_WIN_DEF_RATIO)
 	elif def_collapsed and not atk_collapsed:
-		clash_ratio = maxf(clash_ratio - 0.35 * real_delta, 0.02)
-		if _def_empty_time >= 0.45:
-			_resolve_clash(attacker, defender, tech_atk)
-	elif clash_timer >= clash_duration:
-		if clash_ratio < 0.5:
-			_resolve_clash(attacker, defender, tech_atk)
-		else:
-			_resolve_clash(defender, attacker, tech_def)
+		clash_ratio = maxf(clash_ratio - 0.35 * real_delta, CLASH_WIN_ATK_RATIO)
+
+	var outcome: String = evaluate_clash_resolution(clash_ratio, _atk_empty_time, _def_empty_time, clash_timer, clash_duration)
+	if outcome == "attacker":
+		_resolve_clash(attacker, defender, tech_atk)
+	elif outcome == "defender":
+		_resolve_clash(defender, attacker, tech_def)
 
 
 func _process_ai_resistance(real_delta: float) -> void:
@@ -399,7 +398,8 @@ func _update_beam_transforms() -> void:
 	if clash_sphere and is_instance_valid(clash_sphere):
 		clash_sphere.global_position = clash_pos
 		var osc = 1.0 + sin(clash_timer * 25.0) * 0.12
-		clash_sphere.scale = Vector3.ONE * (0.85 * osc)
+		var base_orb_s: float = orb_struggle_scale if is_orb_struggle else 0.85
+		clash_sphere.scale = Vector3.ONE * (base_orb_s * osc)
 
 	if clash_light and is_instance_valid(clash_light):
 		clash_light.global_position = clash_pos
@@ -411,17 +411,16 @@ func _update_beam_transforms() -> void:
 		else:
 			header_label.global_position = clash_pos + Vector3(0.0, 1.1, 0.0)
 
-	# 1. Haz exterior y núcleo blanco del Atacante (desde manos del atacante hasta clash_pos)
-	if beam_mesh_atk and is_instance_valid(beam_mesh_atk):
-		_position_beam(beam_mesh_atk, p_atk, clash_pos, 0.38)
-	if beam_inner_atk and is_instance_valid(beam_inner_atk):
-		_position_beam(beam_inner_atk, p_atk, clash_pos, 0.17)
-
-	# 2. Haz exterior y núcleo blanco del Defensor (desde manos del defensor hasta clash_pos)
-	if beam_mesh_def and is_instance_valid(beam_mesh_def):
-		_position_beam(beam_mesh_def, p_def, clash_pos, 0.38)
-	if beam_inner_def and is_instance_valid(beam_inner_def):
-		_position_beam(beam_inner_def, p_def, clash_pos, 0.17)
+	if is_orb_struggle:
+		if beam_mesh_atk and is_instance_valid(beam_mesh_atk):
+			beam_mesh_atk.visible = false
+		if beam_mesh_def and is_instance_valid(beam_mesh_def):
+			beam_mesh_def.visible = false
+	else:
+		if beam_mesh_atk and is_instance_valid(beam_mesh_atk):
+			_position_beam(beam_mesh_atk, p_atk, clash_pos, 0.38)
+		if beam_mesh_def and is_instance_valid(beam_mesh_def):
+			_position_beam(beam_mesh_def, p_def, clash_pos, 0.38)
 
 
 func _position_beam(mesh_inst: MeshInstance3D, p_from: Vector3, p_to: Vector3, radius: float) -> void:
@@ -446,12 +445,11 @@ func _position_beam(mesh_inst: MeshInstance3D, p_from: Vector3, p_to: Vector3, r
 
 
 func get_player_clash_progress() -> float:
+	var span: float = maxf(CLASH_WIN_DEF_RATIO - CLASH_WIN_ATK_RATIO, 0.01)
 	var player: Node3D = _get_player_instance()
-	if player and attacker and player == attacker:
-		return clampf((0.85 - clash_ratio) / 0.70, 0.0, 1.0)
 	if player and defender and player == defender:
-		return clampf((clash_ratio - 0.15) / 0.70, 0.0, 1.0)
-	return clampf((0.85 - clash_ratio) / 0.70, 0.0, 1.0)
+		return clampf((clash_ratio - CLASH_WIN_ATK_RATIO) / span, 0.0, 1.0)
+	return clampf((CLASH_WIN_DEF_RATIO - clash_ratio) / span, 0.0, 1.0)
 
 
 func _update_hud() -> void:
@@ -478,12 +476,10 @@ func _update_hud() -> void:
 	if not _in_phase2_pose:
 		status_text = "⚠️ ¡EXTIENDE MANOS CON GRIP (FASE 2)!"
 		col = Color(1.0, 0.25, 0.25)
-	elif _is_burning_bp_in_clash:
-		status_text = "⚠️ ¡SIN KI! QUEMANDO BP PARA RESISTIR"
-		col = Color(1.0, 0.55, 0.15)
 
 	var pct_p: int = int(roundf(p_prog * 100.0))
-	header_label.text = "⚡ CHOQUE DE PODER: TÚ %d%% vs %d%% RIVAL ⚡\n%s" % [pct_p, 100 - pct_p, status_text]
+	var clash_hdr: String = "FORCEJEO GENKIDAMA" if is_orb_struggle else "CHOQUE DE PODER"
+	header_label.text = "⚡ %s: TÚ %d%% vs %d%% RIVAL ⚡\n%s" % [clash_hdr, pct_p, 100 - pct_p, status_text]
 	header_label.modulate = col
 	_refresh_clash_action_card()
 
@@ -552,14 +548,10 @@ func _resolve_clash(winner: Node3D, loser: Node3D, winning_tech: String) -> void
 	# Emitir señal
 	emit_signal("clash_resolved", winner, loser, winning_tech)
 
-	if not was_winner_zenkai and winner and is_instance_valid(winner) and loser and is_instance_valid(loser) and not bool(winner.get("is_match_over")) and not bool(loser.get("is_match_over")):
-		if winner == defender:
-			winner.set("combat_chain_depth", 0)
-			loser.set("combat_chain_depth", 0)
-			if winner.has_method("_log_combat_event"):
-				winner._log_combat_event("⚡ ¡CONTRAATAQUE TRAS CHOQUE DE HACES! TURNO INVERTIDO", "success")
-		if winner.has_method("start_post_super_followup"):
-			winner.start_post_super_followup(loser)
+	if winner and is_instance_valid(winner):
+		winner.set("combat_chain_depth", 0)
+	if loser and is_instance_valid(loser):
+		loser.set("combat_chain_depth", 0)
 
 	# Desvanecer y limpiar
 	var tw = create_tween()
@@ -665,13 +657,13 @@ func _build_clash_diegetic_bar() -> void:
 	pf_q.size = Vector2(0.46, 0.030)
 	clash_player_fill.mesh = pf_q
 	clash_player_fill.position = Vector3(-0.115, 0.0, 0.002)
-	clash_player_mat = StandardMaterial3D.new()
-	clash_player_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	clash_player_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	clash_player_mat.no_depth_test = true
-	clash_player_mat.render_priority = 123
-	clash_player_mat.albedo_color = Color(player_col.r, player_col.g, player_col.b, 0.96)
-	clash_player_fill.material_override = clash_player_mat
+	var player_mat := StandardMaterial3D.new()
+	player_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	player_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	player_mat.no_depth_test = true
+	player_mat.render_priority = 123
+	player_mat.albedo_color = Color(player_col.r, player_col.g, player_col.b, 0.96)
+	clash_player_fill.material_override = player_mat
 	clash_bar_root.add_child(clash_player_fill)
 
 	clash_enemy_fill = MeshInstance3D.new()
@@ -680,13 +672,13 @@ func _build_clash_diegetic_bar() -> void:
 	ef_q.size = Vector2(0.46, 0.030)
 	clash_enemy_fill.mesh = ef_q
 	clash_enemy_fill.position = Vector3(0.115, 0.0, 0.002)
-	clash_enemy_mat = StandardMaterial3D.new()
-	clash_enemy_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	clash_enemy_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	clash_enemy_mat.no_depth_test = true
-	clash_enemy_mat.render_priority = 123
-	clash_enemy_mat.albedo_color = Color(enemy_col.r, enemy_col.g, enemy_col.b, 0.96)
-	clash_enemy_fill.material_override = clash_enemy_mat
+	var enemy_mat := StandardMaterial3D.new()
+	enemy_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	enemy_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	enemy_mat.no_depth_test = true
+	enemy_mat.render_priority = 123
+	enemy_mat.albedo_color = Color(enemy_col.r, enemy_col.g, enemy_col.b, 0.96)
+	clash_enemy_fill.material_override = enemy_mat
 	clash_bar_root.add_child(clash_enemy_fill)
 
 	var center_tick := MeshInstance3D.new()
@@ -814,18 +806,15 @@ func _ensure_clash_action_card() -> void:
 func _refresh_clash_action_card() -> void:
 	if not _clash_card_label or not is_instance_valid(_clash_card_label):
 		return
-	var state_key: String = "C:%d:%d" % [1 if _in_phase2_pose else 0, 1 if _is_burning_bp_in_clash else 0]
+	var state_key: String = "C:%d" % [1 if _in_phase2_pose else 0]
 	if state_key == _last_clash_card_key:
 		return
 	_last_clash_card_key = state_key
 	if _clash_card_border_mat:
 		_clash_card_border_mat.albedo_color = Color(0.25, 0.95, 0.55, 0.92) if _in_phase2_pose else Color(1.0, 0.25, 0.25, 0.95)
 	_clash_card_label.modulate = Color(0.95, 0.98, 1.0) if _in_phase2_pose else Color(1.0, 0.85, 0.85)
-	var line1: String = "[✅] 1. Manos al frente + 2 GRIPS" if _in_phase2_pose else "[⚠️] 1. ¡EXTIENDE MANOS + 2 GRIPS!"
-	var line3: String = "[🔥] 3. Pulsa GATILLOS sin parar"
-	if _is_burning_bp_in_clash:
-		line3 = "[⚠️] 3. ¡SIN KI! Quemando BP"
-	_clash_card_label.text = "⚡ CONTROLES DEL CHOQUE ⚡\n%s\n[⚡] 2. Agita ambos mandos rápido\n%s" % [line1, line3]
+	var line1: String = "[✅] 1. Manos al frente + GRIP" if _in_phase2_pose else "[⚠️] 1. ¡EXTIENDE MANOS + GRIP!"
+	_clash_card_label.text = "⚡ CONTROLES DEL CHOQUE ⚡\n%s\n[⚡] 2. Agita ambos mandos rápido\n[🔥] 3. Pulsa GATILLOS sin parar" % line1
 
 
 func _build_visuals_hud_attach() -> void:
@@ -884,6 +873,7 @@ func _spawn_clash_shockwave() -> void:
 	get_parent().add_child(sw)
 
 	var tw = sw.create_tween()
+	tw.set_ignore_time_scale(true)
 	tw.tween_property(sw, "scale", Vector3.ONE * 3.5, 0.35).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(mat, "shader_parameter/ring_color:a", 0.0, 0.35)
 	tw.tween_callback(sw.queue_free)
@@ -908,6 +898,7 @@ func _spawn_colossal_explosion() -> void:
 		sw.global_position = exp_pos
 
 	var tw = sw.create_tween()
+	tw.set_ignore_time_scale(true)
 	tw.tween_property(sw, "scale", Vector3.ONE * 5.0, 0.65).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
 	tw.parallel().tween_property(mat, "shader_parameter/ring_color:a", 0.0, 0.65)
 	tw.tween_callback(sw.queue_free)

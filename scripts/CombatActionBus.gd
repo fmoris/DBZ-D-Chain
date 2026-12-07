@@ -8,6 +8,7 @@ signal action_emitted(action_id: StringName, payload: Dictionary)
 
 const MOVE := &"MOVE"
 const PUNCH := &"PUNCH"
+const MELEE_ENGAGE := &"MELEE_ENGAGE"
 const GUARD := &"GUARD"
 const KI_CHARGE := &"KI_CHARGE"
 const KI_BLAST := &"KI_BLAST"

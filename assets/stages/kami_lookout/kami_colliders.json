@@ -1,0 +1,518 @@
+{
+  "colliders": [
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_1",
+      "pos": [
+        -39.67,
+        7.31,
+        -61.02
+      ],
+      "radius": 0.5,
+      "height": 13.45
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_2",
+      "pos": [
+        -45.59,
+        7.73,
+        -56.37
+      ],
+      "radius": 0.49,
+      "height": 14.3
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_3",
+      "pos": [
+        -51.29,
+        7.47,
+        -51.48
+      ],
+      "radius": 0.46,
+      "height": 13.77
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_4",
+      "pos": [
+        -56.5,
+        7.57,
+        -45.55
+      ],
+      "radius": 0.49,
+      "height": 13.98
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_5",
+      "pos": [
+        -61.06,
+        7.73,
+        -39.58
+      ],
+      "radius": 0.47,
+      "height": 14.3
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_6",
+      "pos": [
+        39.52,
+        7.47,
+        -60.9
+      ],
+      "radius": 0.5,
+      "height": 13.77
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_7",
+      "pos": [
+        45.66,
+        7.31,
+        -56.55
+      ],
+      "radius": 0.47,
+      "height": 13.45
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_8",
+      "pos": [
+        51.21,
+        7.57,
+        -51.38
+      ],
+      "radius": 0.47,
+      "height": 13.98
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_9",
+      "pos": [
+        56.54,
+        7.47,
+        -45.4
+      ],
+      "radius": 0.49,
+      "height": 13.77
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_10",
+      "pos": [
+        60.95,
+        7.31,
+        -39.31
+      ],
+      "radius": 0.5,
+      "height": 13.45
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_11",
+      "pos": [
+        -66.28,
+        7.31,
+        29.36
+      ],
+      "radius": 0.49,
+      "height": 13.45
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_12",
+      "pos": [
+        -62.92,
+        7.47,
+        36.31
+      ],
+      "radius": 0.45,
+      "height": 13.77
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_13",
+      "pos": [
+        -58.69,
+        7.57,
+        42.62
+      ],
+      "radius": 0.46,
+      "height": 13.98
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_14",
+      "pos": [
+        -53.99,
+        7.47,
+        48.51
+      ],
+      "radius": 0.45,
+      "height": 13.77
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_15",
+      "pos": [
+        66.27,
+        7.47,
+        29.55
+      ],
+      "radius": 0.49,
+      "height": 13.77
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_16",
+      "pos": [
+        62.8,
+        7.47,
+        36.41
+      ],
+      "radius": 0.5,
+      "height": 13.77
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_17",
+      "pos": [
+        58.88,
+        7.47,
+        42.69
+      ],
+      "radius": 0.49,
+      "height": 13.77
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_18",
+      "pos": [
+        53.97,
+        7.47,
+        48.52
+      ],
+      "radius": 0.46,
+      "height": 13.77
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_19",
+      "pos": [
+        -25.22,
+        5.89,
+        23.83
+      ],
+      "radius": 0.45,
+      "height": 10.59
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_20",
+      "pos": [
+        -21.4,
+        5.89,
+        23.92
+      ],
+      "radius": 0.45,
+      "height": 10.59
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_21",
+      "pos": [
+        -17.55,
+        5.89,
+        23.89
+      ],
+      "radius": 0.45,
+      "height": 10.59
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_22",
+      "pos": [
+        -13.86,
+        5.89,
+        23.72
+      ],
+      "radius": 0.45,
+      "height": 10.59
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_23",
+      "pos": [
+        13.86,
+        5.89,
+        23.85
+      ],
+      "radius": 0.45,
+      "height": 10.59
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_24",
+      "pos": [
+        17.74,
+        5.89,
+        23.89
+      ],
+      "radius": 0.45,
+      "height": 10.59
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_25",
+      "pos": [
+        21.42,
+        5.89,
+        23.76
+      ],
+      "radius": 0.45,
+      "height": 10.59
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_26",
+      "pos": [
+        25.0,
+        5.89,
+        23.79
+      ],
+      "radius": 0.45,
+      "height": 10.59
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_27",
+      "pos": [
+        -12.48,
+        19.21,
+        -38.8
+      ],
+      "radius": 0.95,
+      "height": 3.0
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_28",
+      "pos": [
+        -11.82,
+        19.16,
+        -45.06
+      ],
+      "radius": 0.92,
+      "height": 3.0
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_29",
+      "pos": [
+        -12.7,
+        19.56,
+        -50.75
+      ],
+      "radius": 0.94,
+      "height": 3.0
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_30",
+      "pos": [
+        -13.04,
+        19.21,
+        -57.9
+      ],
+      "radius": 0.93,
+      "height": 3.0
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_31",
+      "pos": [
+        11.78,
+        19.56,
+        -39.21
+      ],
+      "radius": 0.95,
+      "height": 3.0
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_32",
+      "pos": [
+        12.82,
+        19.21,
+        -44.83
+      ],
+      "radius": 0.93,
+      "height": 3.0
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_33",
+      "pos": [
+        11.76,
+        19.21,
+        -51.76
+      ],
+      "radius": 0.93,
+      "height": 3.0
+    },
+    {
+      "type": "cylinder",
+      "name": "TreeTrunk_34",
+      "pos": [
+        12.16,
+        19.16,
+        -58.1
+      ],
+      "radius": 0.93,
+      "height": 3.0
+    },
+    {
+      "type": "box",
+      "name": "Building_00",
+      "pos": [
+        0.0,
+        11.67,
+        49.37
+      ],
+      "size": [
+        56.16,
+        22.33,
+        41.17
+      ]
+    },
+    {
+      "type": "box",
+      "name": "Building_01",
+      "pos": [
+        -0.0,
+        5.25,
+        23.22
+      ],
+      "size": [
+        6.95,
+        8.03,
+        11.95
+      ]
+    },
+    {
+      "type": "box",
+      "name": "Building_02",
+      "pos": [
+        -20.45,
+        5.25,
+        42.2
+      ],
+      "size": [
+        14.89,
+        8.03,
+        6.95
+      ]
+    },
+    {
+      "type": "box",
+      "name": "Building_03",
+      "pos": [
+        20.45,
+        5.25,
+        42.2
+      ],
+      "size": [
+        14.89,
+        8.03,
+        6.95
+      ]
+    },
+    {
+      "type": "box",
+      "name": "Building_04",
+      "pos": [
+        -38.0,
+        19.78,
+        55.2
+      ],
+      "size": [
+        9.33,
+        6.27,
+        9.33
+      ]
+    },
+    {
+      "type": "box",
+      "name": "Building_05",
+      "pos": [
+        38.0,
+        19.78,
+        55.2
+      ],
+      "size": [
+        9.33,
+        6.27,
+        9.33
+      ]
+    },
+    {
+      "type": "box",
+      "name": "Building_06",
+      "pos": [
+        -38.0,
+        19.78,
+        29.2
+      ],
+      "size": [
+        9.33,
+        6.27,
+        9.33
+      ]
+    },
+    {
+      "type": "box",
+      "name": "Building_07",
+      "pos": [
+        38.0,
+        19.78,
+        29.2
+      ],
+      "size": [
+        9.33,
+        6.27,
+        9.33
+      ]
+    },
+    {
+      "type": "box",
+      "name": "Building_34",
+      "pos": [
+        -12.36,
+        17.23,
+        -48.22
+      ],
+      "size": [
+        8.68,
+        7.43,
+        26.77
+      ]
+    },
+    {
+      "type": "box",
+      "name": "Building_35",
+      "pos": [
+        12.17,
+        17.23,
+        -48.69
+      ],
+      "size": [
+        9.01,
+        7.43,
+        26.81
+      ]
+    }
+  ]
+}

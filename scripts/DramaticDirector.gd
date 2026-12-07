@@ -382,6 +382,10 @@ func reset_for_new_match() -> void:
 	if mini_scene_controller:
 		mini_scene_controller.reset_match_state()
 	MeleeTargetDome.reset_match_static_state()
+	if is_inside_tree() and get_tree():
+		for node in get_tree().get_nodes_in_group("fighters"):
+			if node and is_instance_valid(node) and node.has_method("clear_genkidama_orb"):
+				node.clear_genkidama_orb()
 
 
 func _process(delta: float) -> void:

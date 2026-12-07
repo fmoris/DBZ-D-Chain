@@ -378,30 +378,42 @@ func _process(delta: float) -> void:
 		return
 
 	if is_charging_genkidama:
+		var player_g = _get_player_instance()
+		var orb_g: Node3D = player_g.get_active_genkidama_orb() if (player_g and is_instance_valid(player_g) and player_g.has_method("get_active_genkidama_orb")) else null
 		if not is_controller_override:
 			detected_gesture = _match_gesture(left_state, right_state, torso_transform)
 			if detected_gesture == "GENKIDAMA_FIRE":
-				_feed_trie(detected_gesture)
-				return
-				
+				if orb_g != null and bool(orb_g.call("can_launch")):
+					_feed_trie(detected_gesture)
+					return
 			var pose_valid = _check_genkidama_pose_maintained(left_state, right_state)
 			if not pose_valid:
-				_cancel_action("Pose de carga de Genkidama rota")
+				if player_g and is_instance_valid(player_g) and player_g.has_method("pause_genkidama_orb"):
+					player_g.pause_genkidama_orb()
+				var pct_p: int = int(roundf(float(orb_g.get("charge_ratio")) * 100.0)) if orb_g != null else 0
+				is_charging_genkidama = false
+				emit_signal("phase_changed", "☁️ GENKIDAMA EN CIELO (%d%%)" % pct_p)
+				_reset_to_idle()
 				return
-			
-		var player = _get_player_instance()
-		if player and is_instance_valid(player):
-			if player.current_ki <= 0.0:
-				if genkidama_charge_time >= 1.0:
-					_feed_trie("GENKIDAMA_FIRE")
-				else:
-					_cancel_action("Ki agotado: ¡No queda energía para reunir la Genkidama!")
-				return
-			var ki_drain = KiEconomyConfig.get_default().super_charge_drain_per_sec * delta
-			player.consume_ki(ki_drain)
-			genkidama_charge_time += delta
+
+		if player_g and is_instance_valid(player_g):
+			var cfg_g: KiEconomyConfig = KiEconomyConfig.get_default()
+			var full_g: float = float(cfg_g.genkidama_full_charge_sec) if cfg_g.get("genkidama_full_charge_sec") != null else 4.5
+			var total_ki_g: float = float(cfg_g.genkidama_charge_ki_total) if cfg_g.get("genkidama_charge_ki_total") != null else 42.0
+			if orb_g == null and player_g.has_method("get_or_create_genkidama_orb"):
+				orb_g = player_g.get_or_create_genkidama_orb()
+			if orb_g != null and float(orb_g.get("charge_ratio")) < 1.0 and player_g.has_method("can_gather_genkidama") and player_g.can_gather_genkidama():
+				if player_g.current_ki <= 0.0:
+					orb_g.call("set_gathering", false)
+					is_charging_genkidama = false
+					emit_signal("phase_changed", "☁️ GENKIDAMA EN CIELO (%d%%) — SIN KI" % int(roundf(float(orb_g.get("charge_ratio")) * 100.0)))
+					_reset_to_idle()
+					return
+				var ki_drain: float = (total_ki_g / maxf(full_g, 0.5)) * delta
+				player_g.consume_ki(minf(player_g.current_ki, ki_drain))
+				orb_g.call("add_charge", delta, full_g)
+				genkidama_charge_time = float(orb_g.get("charge_ratio")) * full_g
 		gesture_timer = 0.0
-		_update_special_charge_sphere(delta)
 		return
 
 	if is_charging_galick_ho:
@@ -964,7 +976,13 @@ func _match_gesture(left_state: Dictionary, right_state: Dictionary, torso_trans
 
 func _get_player_instance() -> Node3D:
 	if player_instance == null or not is_instance_valid(player_instance):
-		player_instance = get_node_or_null("/root/cell_games_arena/Player_XROrigin3D/PlayerCharacterInstance")
+		var sc: Node = get_tree().current_scene if (is_inside_tree() and get_tree()) else null
+		if sc:
+			player_instance = sc.get_node_or_null("Player_XROrigin3D/PlayerCharacterInstance") as Node3D
+			if player_instance == null:
+				player_instance = sc.find_child("PlayerCharacterInstance", true, false) as Node3D
+		if player_instance == null:
+			player_instance = get_node_or_null("/root/cell_games_arena/Player_XROrigin3D/PlayerCharacterInstance") as Node3D
 	return player_instance
 
 
@@ -1023,25 +1041,34 @@ func _feed_trie(gesture_name: String) -> void:
 		elif gesture_name == "GENKIDAMA_CHARGE":
 			var player = _get_player_instance()
 			var power = _get_power_by_name("Genkidama")
-			if player and power and player.is_power_usable(power):
-				var res = player.consume_ki_or_life_force(power.ki_cost)
-				if res.get("success", false):
+			var existing_orb: Node3D = player.get_active_genkidama_orb() if (player and player.has_method("get_active_genkidama_orb")) else null
+			var can_start: bool = (existing_orb != null and bool(existing_orb.call("can_launch"))) or (player != null and power != null and player.is_power_usable(power))
+			if player and power and can_start:
+				var cfg_gc: KiEconomyConfig = KiEconomyConfig.get_default()
+				var init_ki: float = float(cfg_gc.genkidama_initial_ki_cost) if cfg_gc.get("genkidama_initial_ki_cost") != null else 8.0
+				var ok_ki: bool = true
+				if existing_orb == null:
+					var res: Dictionary = player.consume_ki_or_life_force(init_ki)
+					ok_ki = bool(res.get("success", false))
+				if ok_ki:
+					var orb_now: Node3D = player.get_or_create_genkidama_orb(power.energy_color)
+					if player.can_gather_genkidama():
+						orb_now.call("set_gathering", true)
 					is_charging_genkidama = true
-					genkidama_charge_time = 0.0
-					if res.get("is_life_sacrifice", false):
-						emit_signal("phase_changed", "GENKIDAMA: ¡ÚLTIMO ALIENTO! (-%d BP)" % int(res.get("sacrificed_np", 0.0)))
-						emit_signal("gesture_logged", "¡ÚLTIMO ALIENTO! Sin Ki suficiente, sacrificaste %d BP para reunir la Genkidama." % int(res.get("sacrificed_np", 0.0)), "warning")
-					else:
-						emit_signal("phase_changed", "GENKIDAMA: REUNIENDO ENERGÍA")
-						emit_signal("gesture_logged", "Brazos alzados al cielo. ¡Reuniendo energía para la Genkidama!", "info")
+					var full_s: float = float(cfg_gc.genkidama_full_charge_sec) if cfg_gc.get("genkidama_full_charge_sec") != null else 4.5
+					var ratio_now: float = float(orb_now.get("charge_ratio"))
+					genkidama_charge_time = ratio_now * full_s
+					var pct_now: int = int(roundf(ratio_now * 100.0))
+					emit_signal("phase_changed", "☁️ GENKIDAMA (%d%%) — %s" % [pct_now, "¡LISTA PARA LANZAR!" if bool(orb_now.call("can_launch")) else "REUNIENDO ENERGÍA"])
+					emit_signal("gesture_logged", "Genkidama en el cielo (%d%%). Baja los brazos con fuerza al llegar al 50%%+ para lanzar." % pct_now, "info")
 					if ki_blast_charge_player:
 						_play_charge_audio_for_node("GENKIDAMA_CHARGE")
 				else:
-					emit_signal("gesture_logged", "No se pudo reunir la Genkidama.", "warning")
+					emit_signal("gesture_logged", "No queda Ki suficiente para invocar la Genkidama.", "warning")
 					_cancel_action("Genkidama cancelada")
 					return
 			else:
-				_notify_power_blocked(player, power, "Genkidama no disponible en este estado.")
+				_notify_power_blocked(player, power, "Genkidama requiere estado Base (o una esfera >=50% en el cielo).")
 				_cancel_action("Genkidama no disponible")
 				return
 		elif gesture_name == "GALICK_HO_CHARGE":

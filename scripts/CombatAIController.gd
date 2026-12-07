@@ -245,6 +245,16 @@ func _evaluate_tactical_transition(dist: float) -> void:
 			attack_cooldown = 2.8
 		return
 
+	if player and is_instance_valid(player) and player.has_method("get_active_genkidama_orb"):
+		var p_orb: Variant = player.get_active_genkidama_orb()
+		if p_orb != null and is_instance_valid(p_orb) and (bool(p_orb.get("is_gathering")) or float(p_orb.get("charge_ratio")) >= 0.25):
+			if host.current_ki >= KiEconomyConfig.get_default().melee_dash_cost and dist <= 16.0 and randf() < 0.65:
+				_transition_to(AIState.MELEE_RUSH)
+				return
+			elif host.current_ki >= 12.0:
+				_transition_to(AIState.KI_BLAST_VOLLEY)
+				return
+
 	var super_info: Dictionary = _select_ai_super_power()
 	var can_super: bool = (
 		not super_info.is_empty()
@@ -253,7 +263,10 @@ func _evaluate_tactical_transition(dist: float) -> void:
 		and dist <= 18.5
 		and _last_attack_state != AIState.KAMEHAMEHA_CHARGE
 	)
-	var can_melee: bool = host.current_ki >= 16.0 and dist <= 18.5
+	var melee_dash_need: float = KiEconomyConfig.get_default().melee_dash_cost
+	var player_engage_ready: bool = player != null and is_instance_valid(player) and bool(player.get("melee_engage_ready"))
+	# Alineado con coste real de dash; ventana de engagement del jugador también habilita rush
+	var can_melee: bool = (host.current_ki >= melee_dash_need or player_engage_ready) and dist <= 18.5
 	var can_volley: bool = (
 		host.current_ki >= 14.0
 		and dist >= 4.5
@@ -490,8 +503,12 @@ func _transition_to(new_state: AIState) -> void:
 			host.start_charging_super()
 		AIState.MELEE_RUSH:
 			var free_opening: bool = player != null and is_instance_valid(player) and host.has_method("has_free_melee_opening_against") and host.has_free_melee_opening_against(player)
+			var engage_ready: bool = player != null and is_instance_valid(player) and bool(player.get("melee_engage_ready"))
 			var dash_cost: float = KiEconomyConfig.get_default().melee_dash_cost
-			if free_opening:
+			if free_opening or engage_ready:
+				if engage_ready and player and is_instance_valid(player):
+					player.set("melee_engage_ready", false)
+					player.set("melee_approach_progress", 0.0)
 				host.start_flight_to_opponent()
 			elif host.current_ki >= dash_cost:
 				host.consume_ki(dash_cost)
@@ -730,14 +747,7 @@ func _check_ai_transformation() -> void:
 	var climb_ratio: float = host.current_np / active_max
 	var player_trans = player.get("current_transformation") if (player and is_instance_valid(player)) else null
 	var player_mult: float = float(player_trans.np_multiplier) if (player_trans and player_trans.get("np_multiplier") != null) else 1.0
-	var player_np: float = float(player.current_np) if (player and is_instance_valid(player)) else host.current_np
-	var behind_ratio: float = (player_np - host.current_np) / maxf(maxf(player_np, host.current_np), 1.0)
-
-	# Si el jugador saca gran ventaja (>= 40%), disparar Despertar Límite (sujeto a candado de tier del líder)
-	if behind_ratio >= 0.40 and host.has_method("trigger_limit_break_transformation"):
-		if host.trigger_limit_break_transformation(player):
-			_play_ai_sfx("aura")
-			return
+	# Despertar Límite IA: solo vía CharacterInstance.check_zenkai_conditions (fuente única)
 
 	var current_idx: int = -1
 	if host.current_transformation:
@@ -745,9 +755,13 @@ func _check_ai_transformation() -> void:
 
 	var desired_idx: int = current_idx
 	var total_forms: int = host.character_data.transformations.size()
+	# Máximo +1 tier por tick (evita Base → SSB en un frame vía match_player)
+	var max_step_idx: int = mini(current_idx + 1, total_forms - 1)
 
-	# Transformación justa: solo al escalar su propio BP combatiente o igualar la transformación que ya alcanzó el jugador
+	# Transformación justa: escalar BP propio o igualar la forma del jugador (un tier por tick)
 	for i in range(total_forms):
+		if i > max_step_idx:
+			break
 		var form_cand: TransformationData = host.character_data.transformations[i]
 		if not form_cand:
 			continue

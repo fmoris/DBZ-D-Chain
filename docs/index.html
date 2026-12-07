@@ -14,6 +14,7 @@
       <a href="#secuencias">Secuencias Ki</a>
       <a href="#personajes">Personajes</a>
       <a href="#relato">Relato de Partida</a>
+      <a href="manual.html">Cómo Jugar</a>
       <a href="#manual">Manual por Fases</a>
       <a href="#eventos-lore">Eventos Lore</a>
       <a href="#miniescenas">Mini-Escenas</a>
@@ -35,8 +36,9 @@
         choca Súper Poderes en <strong>Bullet-Time</strong> y remata con el <strong>Estado Zenkai</strong>.
       </p>
       <div class="hero-actions">
-        <a class="btn btn-primary" href="#manual">📘 Abrir Manual por Fases</a>
-        <a class="btn btn-secondary" href="https://github.com/fmoris/DBVR" target="_blank" rel="noopener">💻 Ver Repositorio en GitHub</a>
+        <a class="btn btn-primary" href="manual.html">Cómo Jugar (Manual HTML)</a>
+        <a class="btn btn-secondary" href="#manual">Manual por Fases</a>
+        <a class="btn btn-secondary" href="https://github.com/fmoris/DBVR" target="_blank" rel="noopener">Repositorio GitHub</a>
       </div>
     </section>
 
@@ -78,7 +80,7 @@
         <div class="chain-flow">
           <div class="chain-node">
             <h4>1. Inicio desde Fase Libre</h4>
-            <p>Entra a secuencia gastando Ki: <strong>Melee Dash</strong> (<code>10 Ki</code>), <strong>Ki Blast Cargado</strong> (<code>9 Ki</code>) o <strong>Súper Poder</strong> (<code>28–45 Ki</code>).</p>
+            <p>Entra a secuencia gastando Ki: <strong>Melee Dash</strong> (<code>6 Ki</code>, o <code>0</code> en Ventana de Engagement / humo), <strong>Ki Blast Cargado</strong> (<code>9 Ki</code>) o <strong>Súper Poder</strong> (<code>28–45 Ki</code>).</p>
           </div>
           <div class="chain-node gold">
             <h4>2. Follow-Up Aéreo + Meteor Chase</h4>
@@ -216,11 +218,12 @@
 
       <!-- FASE 2 -->
       <div class="phase-panel card" id="p2">
-        <h3>Fase 2 — Acercamiento (Melee Dash)</h3>
+        <h3>Fase 2 — Acercamiento (Ventana de Engagement + Melee Dash)</h3>
         <ul>
+          <li><strong>Ventana de Engagement:</strong> cerca (~7.5–9 m) se llena una barra. Al 100% el HUD dice <strong>¡GOLPEA PARA MELEE!</strong> — <em>no</em> abre la cúpula sola.</li>
           <li><strong>Cómo lanzarlo:</strong> Cierra <strong>1 puño (Grip + Gatillo)</strong> cerca del pecho/hombro y lánzalo hacia adelante apuntando al rival fijado.</li>
-          <li><strong>Costo:</strong> <strong>10.0 Ki</strong> (o <strong>0 Ki</strong> durante apertura de Cortina de Humo).</li>
-          <li><strong>Interrupción en vuelo:</strong> Un <em>Ki Blast Cargado</em> o un <em>Rápido</em> de un rival muy superior (<code>ratio &gt;= 1.5</code>) corta el Dash y te aturde <code>0.35 s</code> (salvo si tienes Super Armor con <code>&gt;= 1.5x BP</code>).</li>
+          <li><strong>Costo:</strong> <strong>6.0 Ki</strong> (o <strong>0 Ki</strong> si la Ventana está lista, hay Cortina de Humo u otra apertura gratuita).</li>
+          <li><strong>Interrupción en vuelo:</strong> Un <em>Ki Blast Cargado</em> o un <em>Rápido</em> de un rival muy superior (<code>ratio &gt;= 1.5</code>) corta el Dash y te aturde <code>0.35 s</code> (salvo Super Armor con <code>&gt;= 1.5x BP</code>).</li>
         </ul>
       </div>
 
@@ -306,10 +309,13 @@
         <h3>Fase 7 — Transformaciones, Furia, Determinación y Zenkai</h3>
         <ul>
           <li><strong>Transformar:</strong> Pulsa <strong>Botón A / X</strong> o mantén <strong>Puños en la cintura (Grip + Gatillo) durante 1.2 s</strong>. Pulsa <strong>B / Y</strong> para revertir a Base.</li>
-          <li><strong>Desbloqueo de Formas:</strong> Fase 1 (<code>&gt;=75%</code> máx, <code>&lt;=78%</code> base o Furia) · Fase 2 (en Fase 1+ y <code>&gt;=85%</code> máx, <code>&lt;=68%</code> base o Furia) · Fase 3 (entrar en Zenkai) · Fase 4 (Fase 3+ con Zenkai o piso <code>&gt;=75%</code>).</li>
+          <li><strong>Desbloqueo:</strong> Fase 1 (<code>&gt;=68%</code> BP máx o Despertar Límite) · Fase 2 (en Fase 1+ y <code>&gt;=78%</code> o Limit Break) · Fase 3 (Zenkai) · Fase 4 (Fase 3+ con Zenkai o piso <code>&gt;=75%</code>).</li>
+          <li><strong>Despertar Límite (≥40% atrás):</strong> solo <em>desbloquea</em> la forma; tú la activas con A/X o cintura (la IA sí puede auto-transformar).</li>
           <li><strong>Furia (<code>&gt;=30%</code> déficit):</strong> <code>+100%</code> recarga Ki y <code>x2</code> BP ganado.</li>
           <li><strong>Momento de Determinación (1× por combate):</strong> En Furia, brazos cruzados al pecho solo con <strong>Grips (sin Gatillos) 2.8 s</strong> ➔ <code>+45 Ki</code>, <code>+25%</code> del déficit BP y <strong>Zenkai Comeback</strong>.</li>
+          <li><strong>Zenkai Dominio:</strong> ≥40% ventaja y transformado o Base ≥70% del BP máx activo.</li>
         </ul>
+        <p style="margin-top:0.8rem;"><a href="manual.html">Abrir el Manual de Cómo Jugar completo →</a></p>
       </div>
     </section>
 

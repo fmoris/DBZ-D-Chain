@@ -213,14 +213,65 @@ var _followup_banner_node: Node3D = null
 # Estado y control de Secuencia de Super Haz (Bullet-Time para técnicas supremas)
 var is_in_beam_sequence: bool = false
 var active_beam_sequence: Node3D = null
+var active_genkidama_orb: Node3D = null
 var is_in_beam_clash: bool = false
+
+const GenkidamaSkyOrbClass = preload("res://scripts/GenkidamaSkyOrb.gd")
+
+
+func get_active_genkidama_orb() -> Node3D:
+	if active_genkidama_orb != null and is_instance_valid(active_genkidama_orb):
+		return active_genkidama_orb
+	active_genkidama_orb = null
+	return null
+
+
+func can_gather_genkidama() -> bool:
+	var p: PowerData = get_power_by_name("Genkidama")
+	if p == null:
+		return false
+	return is_power_usable(p)
+
+
+func can_launch_genkidama() -> bool:
+	var orb: Node3D = get_active_genkidama_orb()
+	return orb != null and bool(orb.call("can_launch"))
+
+
+func get_or_create_genkidama_orb(col: Color = Color(0.55, 0.90, 1.0, 0.95)) -> Node3D:
+	var existing: Node3D = get_active_genkidama_orb()
+	if existing != null:
+		return existing
+	var orb: Node3D = GenkidamaSkyOrbClass.new()
+	orb.name = "GenkidamaSkyOrb_%s" % name
+	var target_scene: Node = get_tree().current_scene if (is_inside_tree() and get_tree()) else null
+	if target_scene == null:
+		target_scene = get_parent().get_parent() if (is_player and get_parent() and get_parent().get_parent()) else get_parent()
+	if target_scene:
+		target_scene.add_child(orb)
+	orb.call("setup", self, col)
+	active_genkidama_orb = orb
+	return orb
+
+
+func pause_genkidama_orb() -> void:
+	var orb: Node3D = get_active_genkidama_orb()
+	if orb != null:
+		orb.call("set_gathering", false)
+
+
+func clear_genkidama_orb() -> void:
+	var orb: Node3D = get_active_genkidama_orb()
+	if orb != null:
+		orb.queue_free()
+	active_genkidama_orb = null
 var melee_approach_progress: float = 0.0
+var melee_engage_ready: bool = false
 var _power_cooldowns: Dictionary = {}
 var global_super_recovery_timer: float = 0.0
 const GLOBAL_SUPER_RECOVERY_SEC: float = 3.0
 var super_meter: float = 0.0
 var super_meter_waived: bool = false
-var super_launch_ki_prepaid: bool = false
 var comeback_zenkai_timer: float = 0.0
 const COMEBACK_ZENKAI_DURATION_SEC: float = 15.0
 var _limit_break_tiers_used: Array[int] = []
@@ -228,6 +279,8 @@ var _is_limit_break_running: bool = false
 var _pending_limit_break_leader: Node3D = null
 var _pending_zenkai_dramatic_source: String = ""
 var _free_phase_settle_timer: float = 0.0
+var _limit_break_prompt_timer: float = 0.0
+const LIMIT_BREAK_PROMPT_SEC: float = 5.0
 
 # Variables de vuelo hacia el contrincante
 var is_flying_to_opponent: bool = false
@@ -310,6 +363,9 @@ func setup_character() -> void:
 	_pending_limit_break_leader = null
 	_pending_zenkai_dramatic_source = ""
 	_free_phase_settle_timer = 0.0
+	_limit_break_prompt_timer = 0.0
+	melee_approach_progress = 0.0
+	melee_engage_ready = false
 	wall_stick_timer = 0.0
 	_wall_crash_immunity_timer = 0.0
 	is_flying_to_opponent = false
@@ -982,7 +1038,7 @@ func _physics_process(delta: float) -> void:
 			velocity.y = move_toward(maxf(velocity.y, 0.0), 0.0, 4.5 * delta)
 		elif is_ballistic_launch and not is_ragdoll_active:
 			ballistic_elapsed += motion_dt
-			if current_pos.y <= ground_h + 0.005 and ballistic_elapsed >= 0.08 and pre_clamp_vy <= 0.0:
+			if current_pos.y <= ground_h + 0.005 and ballistic_elapsed >= 0.24 and pre_clamp_vy <= 0.0:
 				is_ballistic_launch = false
 				ballistic_elapsed = 0.0
 				if pre_clamp_vy <= -13.5 and is_knocked_back:
@@ -1117,18 +1173,15 @@ func _process(delta: float) -> void:
 			_notify_stats()
 		else:
 			current_ki = 0.0
-			if not busy_with_super_or_zenkai:
-				revert_to_base()
-				is_staggered = true
-				stagger_timer = maxf(stagger_timer, 1.2)
-				_log_combat_event("💨 ¡Sin Ki! Destransformación por agotamiento (1.2s fatiga)", "warning")
-
-	# Reversión canónica a estado base si el Ki se agota por cualquier causa (Punto 13)
+	# Reversión canónica a Base si el Ki se agota por drenaje u otra causa (una sola ruta)
 	if current_transformation and current_ki <= 0.0 and not busy_with_super_or_zenkai:
 		revert_to_base()
 		is_staggered = true
 		stagger_timer = maxf(stagger_timer, 1.2)
 		_log_combat_event("💨 ¡Sin Ki! Destransformación por agotamiento (1.2s fatiga)", "warning")
+
+	if _limit_break_prompt_timer > 0.0:
+		_limit_break_prompt_timer = maxf(_limit_break_prompt_timer - delta, 0.0)
 
 	# Alinear el aura con la cámara para el jugador en primera persona
 	if is_player and aura_node and is_instance_valid(aura_node):
@@ -2221,34 +2274,85 @@ func check_zenkai_conditions(opponent_np: float) -> void:
 
 	_check_transformation_unlocks()
 
-	# Evento Dramático Despertar Límite por desventaja marcada (>= 40% atrás): diferido a Fase Libre si hay secuencia activa
+	# Despertar Límite (>= 40% atrás): jugador = unlock + prompt (nunca auto-transform); IA = transform catch-up
 	if not _is_limit_break_running and not is_match_over and behind_ratio >= 0.40:
 		var opp_ref: Node3D = _get_opponent()
 		if opp_ref and is_instance_valid(opp_ref):
-			trigger_limit_break_transformation(opp_ref)
+			if is_player:
+				_offer_player_limit_break(opp_ref)
+			else:
+				trigger_limit_break_transformation(opp_ref)
 
 
-func trigger_limit_break_transformation(leader: Node3D, allow_during_sequence: bool = false) -> bool:
-	if _is_limit_break_running or is_match_over or not character_data or character_data.transformations.is_empty():
-		return false
+## Evalúa elegibilidad de Despertar Límite. Devuelve índice de forma o -1.
+func _resolve_limit_break_form_index(leader: Node3D) -> int:
+	if is_match_over or not character_data or character_data.transformations.is_empty():
+		return -1
 	var next_idx: int = current_transformation_index + 1
 	if next_idx < 0 or next_idx >= character_data.transformations.size():
-		return false
-	# Candado de tier: quien va perdiendo nunca despierta gratis una transformación superior a la del líder
+		return -1
+	# Candado de tier: quien va perdiendo nunca despierta una forma superior a la del líder
 	var leader_t_idx: int = -1
 	if leader and is_instance_valid(leader) and leader.get("current_transformation_index") != null:
 		leader_t_idx = int(leader.get("current_transformation_index"))
 	if next_idx > leader_t_idx:
-		return false
+		return -1
 	var trans: TransformationData = character_data.transformations[next_idx]
 	if trans == null or trans.tier_level > 2:
-		return false
+		return -1
 	if _limit_break_tiers_used.has(next_idx):
+		return -1
+	return next_idx
+
+
+## Jugador: desbloquea la forma y pide A/X o cintura. Nunca llama transform_to.
+func _offer_player_limit_break(leader: Node3D, allow_during_sequence: bool = false) -> bool:
+	if _is_limit_break_running or not is_player:
+		return false
+	var next_idx: int = _resolve_limit_break_form_index(leader)
+	if next_idx < 0:
 		return false
 	if not allow_during_sequence and is_in_active_combat_sequence():
 		_pending_limit_break_leader = leader
 		return false
 
+	var trans: TransformationData = character_data.transformations[next_idx]
+	_limit_break_tiers_used.append(next_idx)
+	if not is_transformation_unlocked(trans.form_name):
+		unlock_transformation(trans.form_name)
+	_limit_break_prompt_timer = LIMIT_BREAK_PROMPT_SEC
+	_notify_stats()
+	var dd_lb: DramaticDirector = DramaticDirector.get_active(get_tree())
+	if dd_lb and dd_lb.has_method("show_center_prompt"):
+		dd_lb.show_center_prompt(
+			"¡DESPERTAR LÍMITE!",
+			"%s — A/X o cintura" % trans.form_name,
+			Color(1.0, 0.72, 0.18),
+			1.35,
+			3
+		)
+	var c_lbl: String = character_data.character_name if character_data else name
+	_log_combat_event(
+		"🔥 ¡DESPERTAR LÍMITE! %s desbloquea %s — activa con A/X o cintura" % [c_lbl, trans.form_name],
+		"warning"
+	)
+	return true
+
+
+func trigger_limit_break_transformation(leader: Node3D, allow_during_sequence: bool = false) -> bool:
+	# Jugador nunca auto-transforma: redirigir a oferta manual
+	if is_player:
+		return _offer_player_limit_break(leader, allow_during_sequence)
+	if _is_limit_break_running or is_match_over:
+		return false
+	var next_idx: int = _resolve_limit_break_form_index(leader)
+	if next_idx < 0:
+		return false
+	if not allow_during_sequence and is_in_active_combat_sequence():
+		_pending_limit_break_leader = leader
+		return false
+
+	var trans: TransformationData = character_data.transformations[next_idx]
 	_is_limit_break_running = true
 	_limit_break_tiers_used.append(next_idx)
 	if not is_transformation_unlocked(trans.form_name):
@@ -2331,8 +2435,12 @@ func _tick_deferred_sequence_events(delta: float) -> void:
 			var leader_np: float = float(leader_ref.get("current_np")) if leader_ref.get("current_np") != null else current_np
 			var max_pair: float = maxf(maxf(current_np, leader_np), 1000.0)
 			var behind_ratio: float = (leader_np - current_np) / max_pair
-			if behind_ratio >= 0.35:
-				trigger_limit_break_transformation(leader_ref)
+			# Mismo umbral canónico que el trigger en vivo (0.40); jugador solo unlock+prompt
+			if behind_ratio >= 0.40:
+				if is_player:
+					_offer_player_limit_break(leader_ref, true)
+				else:
+					trigger_limit_break_transformation(leader_ref, true)
 	elif _pending_zenkai_dramatic_source != "":
 		var z_src: String = _pending_zenkai_dramatic_source
 		_pending_zenkai_dramatic_source = ""
@@ -4397,6 +4505,17 @@ static func build_ki_blast_launch_impulse(hit_dir: Vector3, effective_ratio: flo
 	return clamp_launch_angle_diagonal(h_dir * horiz + Vector3.UP * vert, 28.0, h_dir)
 
 
+static func build_hammer_launch_impulse(fwd_dir: Vector3, final_speed: float, height_above_ground: float) -> Vector3:
+	var h_fwd := Vector3(fwd_dir.x, 0.0, fwd_dir.z)
+	h_fwd = h_fwd.normalized() if h_fwd.length_squared() > 0.0001 else Vector3.FORWARD
+	var spd: float = clampf(final_speed, 24.0, 40.0)
+	if height_above_ground <= 2.5:
+		var rebound_dir: Vector3 = (h_fwd * 3.1 + Vector3.UP * 1.15).normalized()
+		return clamp_launch_angle_diagonal(rebound_dir * spd, 28.0, h_fwd)
+	var smash_dir: Vector3 = (h_fwd * 2.9 + Vector3.DOWN * 1.8).normalized()
+	return clamp_launch_angle_diagonal(smash_dir * spd, 28.0, h_fwd)
+
+
 static func clamp_launch_angle_diagonal(impulse: Vector3, max_pitch_deg: float = 32.0, fallback_fwd: Vector3 = Vector3.FORWARD) -> Vector3:
 	var speed: float = impulse.length()
 	if speed < 0.001:
@@ -5164,6 +5283,14 @@ func start_super_beam_sequence(tech_name: String, col: Color, dmg: float, tier_l
 	if opp.has_method("set"):
 		opp.set("is_in_beam_sequence", true)
 
+	var genki_origin_override: Vector3 = Vector3.ZERO
+	var genki_charge_ratio: float = 1.0
+	if "genkidama" in tech_name.to_lower() and active_genkidama_orb != null and is_instance_valid(active_genkidama_orb):
+		var orb_data: Dictionary = active_genkidama_orb.call("consume_for_launch")
+		genki_origin_override = orb_data.get("origin", Vector3.ZERO)
+		genki_charge_ratio = float(orb_data.get("charge_ratio", 1.0))
+		active_genkidama_orb = null
+
 	var seq = SuperBeamSequenceClass.new()
 	seq.name = "SuperBeamSequenceController"
 	active_beam_sequence = seq
@@ -5172,7 +5299,7 @@ func start_super_beam_sequence(tech_name: String, col: Color, dmg: float, tier_l
 		target_scene_beam = get_parent().get_parent() if (is_player and get_parent() and get_parent().get_parent()) else get_parent()
 	if target_scene_beam:
 		target_scene_beam.add_child(seq)
-	seq.setup(self, opp, tech_name, col, dmg, tier_level, aim_dir)
+	seq.setup(self, opp, tech_name, col, dmg, tier_level, aim_dir, genki_origin_override, genki_charge_ratio)
 	seq.sequence_completed.connect(func(res: String, final_dmg: float):
 		is_in_beam_sequence = false
 		is_firing_beam = false
@@ -5547,17 +5674,17 @@ func _execute_hammer_strike_finisher(opponent: Node3D, swing_velocity: float, re
 	var swing_mult: float = clampf(v_clean / 2.2, 0.85, 1.35)
 	var final_speed: float = clampf(28.0 * clampf(ratio_bp, 0.75, 1.45) * ki_mult * swing_mult, 24.0, 40.0)
 
-	var launch_dir: Vector3 = (fwd * 2.9 + Vector3.DOWN * 1.8).normalized()
-	var final_impulse: Vector3 = clamp_launch_angle_diagonal(launch_dir * final_speed, 28.0, fwd)
-
 	var opp_pos_cur: Vector3 = opponent.get_parent().global_position if (opponent.get("is_player") and opponent.get_parent() is Node3D) else opponent.global_position
 	var ground_h: float = get_ground_elevation(opp_pos_cur)
-	# Un martillo cerca del suelo sigue siendo un impulso diagonal, no un snap que anula el vuelo.
+	var height_above_ground: float = opp_pos_cur.y - ground_h
+	var final_impulse: Vector3 = build_hammer_launch_impulse(fwd, final_speed, height_above_ground)
+	if height_above_ground <= 2.5:
+		_spawn_ground_crash_vfx(Vector3(opp_pos_cur.x, ground_h + 0.05, opp_pos_cur.z), false)
 	if opponent.get("is_player") and opponent.get_parent() is Node3D:
 		var p_orig_hm: Node3D = opponent.get_parent()
 		p_orig_hm.global_position.y = maxf(p_orig_hm.global_position.y, ground_h + 0.35)
 	else:
-		opponent.global_position.y = maxf(opp_pos_cur.y, ground_h + 0.85)
+		opponent.global_position.y = maxf(opp_pos_cur.y, ground_h + 0.95)
 	if opponent.has_method("set"):
 		opponent.set("is_in_bullet_time", false)
 	if opponent.has_method("launch_ballistic"):
@@ -5891,23 +6018,6 @@ func get_chain_ki_multiplier() -> float:
 		return 1.0
 	var step: float = KiEconomyConfig.get_default().chain_ki_cost_step
 	return 1.0 + float(combat_chain_depth - 1) * step
-
-
-func start_post_super_followup(opponent: Node3D) -> bool:
-	if is_match_over or not opponent or not is_instance_valid(opponent):
-		return false
-	if bool(opponent.get("is_match_over")):
-		return false
-	if combat_chain_depth >= 6:
-		return false
-	var cfg: KiEconomyConfig = KiEconomyConfig.get_default()
-	var min_ki: float = float(cfg.post_super_followup_min_ki) if cfg.get("post_super_followup_min_ki") != null else 12.0
-	if current_ki < min_ki:
-		return false
-	if opponent.has_method("enter_airborne_launched") and int(opponent.get("vulnerability_state")) == VulnerabilityState.NONE:
-		opponent.enter_airborne_launched(maxf(current_np, 1000.0), 1.25, 26.0)
-	_start_followup_controller(opponent, 1.25, "post_super", true)
-	return true
 
 
 func start_counter_melee_reversal(opponent: Node3D, use_z_dash: bool = false, stagger_sec: float = 0.55, reason: String = "counter_reversal") -> bool:
