@@ -9,7 +9,7 @@ $ErrorActionPreference = "Stop"
 
 $ProjectDir = "d:\Mis Documentos\dbzvr"
 $GodotCli   = "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe"
-$ApkPath    = "d:\Mis Documentos\dbzvr\builds\dbzvr.apk"
+$ApkPath    = "d:\Mis Documentos\dbzvr\builds\dbz_d_chain.apk"
 $BuildsDir  = "d:\Mis Documentos\dbzvr\builds"
 $LockFile   = "d:\Mis Documentos\dbzvr\builds\.apk_build.lock"
 $GradleBat  = "d:\Mis Documentos\dbzvr\android\build\gradlew.bat"
@@ -54,7 +54,7 @@ try {
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($gitCommit)) { $gitCommit = "(sin commits)" }
 
     Write-Host "============================================================" -ForegroundColor Cyan
-    Write-Host "  DBZVR — Build APK Fuera del Chat (0 Tokens)" -ForegroundColor Cyan
+    Write-Host "  DBZ: D-Chain — Build APK Fuera del Chat (0 Tokens)" -ForegroundColor Cyan
     Write-Host "============================================================" -ForegroundColor Cyan
     Write-Host "  Inicio : $($startTime.ToString('yyyy-MM-dd HH:mm:ss'))"
     Write-Host "  Rama   : $gitBranch"
