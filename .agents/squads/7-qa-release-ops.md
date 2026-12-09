@@ -1,7 +1,7 @@
 # Squad 7 — QA, Preview Escritorio & Release APK (`qa-release-ops`)
 
 ## Misión
-Operar las herramientas de validación rápida en escritorio (sin APK), pruebas automatizadas headless, auditoría de memoria/fugas, mantenimiento de `FEATURE_MAP.md`, Git-Flow y compilación controlada de `builds/dbzvr.apk`.
+Operar las herramientas de validación rápida en escritorio (sin APK), pruebas automatizadas headless, auditoría de memoria/fugas, mantenimiento de `FEATURE_MAP.md`, Git-Flow y compilación controlada de `builds/dbz_d_chain.apk`.
 
 ## Propiedad Exclusiva de Archivos
 - `zenkai_showcase.tscn`
@@ -19,7 +19,7 @@ Operar las herramientas de validación rápida en escritorio (sin APK), pruebas 
 
 ## Fronteras (NO modificar directamente)
 - **NO** parchear lógica de combate directamente sin coordinar con el squad dueño (`1a`–`6`).
-- **NUNCA** desplegar ni instalar `builds/dbzvr.apk` en Meta Quest 3 por ADB sin autorización explícita del usuario.
+- **NUNCA** desplegar ni instalar `builds/dbz_d_chain.apk` en Meta Quest 3 por ADB sin autorización explícita del usuario.
 
 ## Skills Asignadas
 - `godot-headless-workflow`

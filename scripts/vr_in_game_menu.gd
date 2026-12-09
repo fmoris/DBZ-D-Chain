@@ -1,7 +1,7 @@
 class_name VRInGameMenu
 extends Node3D
 
-## VRInGameMenu (Dragon Ball VR)
+## VRInGameMenu (DBZ: D-Chain)
 ## Menú táctico 3D con estética canónica Scouter / Dragon Ball Z.
 ## Accionado por el botón Option (☰) del mando izquierdo.
 
@@ -31,9 +31,11 @@ const BUTTON_DEFS = [
 	{ "id": 0, "title": "🥋 CAMBIAR LUCHADOR (VEGETA ⇄ GOKU)", "desc": "Alternar entre Vegeta y Goku en tiempo real", "action": "swap_character" },
 	{ "id": 1, "title": "🌍 ESCENARIO: ARENA DE CELL ➔ PALACIO DE KAMI", "desc": "Cambiar de escenario en vivo (Arena de Cell / Palacio de Kami)", "action": "swap_stage" },
 	{ "id": 2, "title": "⚔️ DIFICULTAD IA: NORMAL", "desc": "Alternar nivel táctico del rival (Entrenamiento / Normal / Z-Hard)", "action": "cycle_difficulty" },
-	{ "id": 3, "title": "📖 MOSTRAR / OCULTAR GUÍA", "desc": "Alternar panel holográfico de técnicas y gestos", "action": "toggle_guide" },
-	{ "id": 4, "title": "🔄 RESETEAR COMBATE", "desc": "Reiniciar el combate actual desde el inicio", "action": "reset" },
-	{ "id": 5, "title": "🎯 CALIBRAR VISTA VR", "desc": "Centrar posición y orientación física del visor", "action": "calibrate" }
+	{ "id": 3, "title": "⏱️ VELOCIDAD DE JUEGO: 100% (NORMAL)", "desc": "Ralentizar melee, defensas, secuencias y súper poderes para probar", "action": "cycle_pace" },
+	{ "id": 4, "title": "🥊 MODO RIVAL: ACTIVO (COMBATE)", "desc": "Activar saco de pruebas: el rival no ataca ni defiende", "action": "toggle_dummy" },
+	{ "id": 5, "title": "📖 MOSTRAR / OCULTAR GUÍA", "desc": "Alternar panel holográfico de técnicas y gestos", "action": "toggle_guide" },
+	{ "id": 6, "title": "🔄 RESETEAR COMBATE", "desc": "Reiniciar el combate actual desde el inicio", "action": "reset" },
+	{ "id": 7, "title": "🎯 CALIBRAR VISTA VR", "desc": "Centrar posición y orientación física del visor", "action": "calibrate" }
 ]
 
 
@@ -76,7 +78,7 @@ func _build_scouter_menu_ui() -> void:
 	# 1. Crear SubViewport 2D de alta resolución (1024x768)
 	sub_viewport = SubViewport.new()
 	sub_viewport.name = "MenuSubViewport"
-	sub_viewport.size = Vector2i(1024, 830)
+	sub_viewport.size = Vector2i(1024, 980)
 	sub_viewport.transparent_bg = true
 	sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(sub_viewport)
@@ -111,12 +113,12 @@ func _build_scouter_menu_ui() -> void:
 
 	var vbox = VBoxContainer.new()
 	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 8)
 	main_panel.add_child(vbox)
 
 	# 4. Título Estilo Dragon Ball Scouter
 	var title = Label.new()
-	title.text = "⚡ DRAGON BALL VR // MENÚ TÁCTICO ⚡"
+	title.text = "⚡ DBZ: D-CHAIN // MENÚ TÁCTICO ⚡"
 	var t_set = LabelSettings.new()
 	t_set.font_size = 32
 	t_set.font_color = Color(1.0, 0.88, 0.15) # Oro Saiyan
@@ -146,7 +148,7 @@ func _build_scouter_menu_ui() -> void:
 	for i in range(BUTTON_DEFS.size()):
 		var def = BUTTON_DEFS[i]
 		var btn_panel = Panel.new()
-		btn_panel.custom_minimum_size = Vector2(0, 74)
+		btn_panel.custom_minimum_size = Vector2(0, 66)
 
 		var btn_style = StyleBoxFlat.new()
 		btn_style.bg_color = Color(0.02, 0.08, 0.06, 0.85)
@@ -192,7 +194,7 @@ func _build_scouter_menu_ui() -> void:
 	menu_mesh = MeshInstance3D.new()
 	menu_mesh.name = "MenuQuadMesh"
 	var quad = QuadMesh.new()
-	quad.size = Vector2(1.05, 0.85)
+	quad.size = Vector2(1.05, 1.00)
 	menu_mesh.mesh = quad
 
 	var mat = StandardMaterial3D.new()
@@ -384,6 +386,18 @@ func _activate_action(action_name: String) -> void:
 			_cycle_ai_difficulty()
 			_refresh_dynamic_labels()
 
+		"cycle_pace":
+			var new_pace: float = CombatPracticeConfig.cycle_pace_preset()
+			print("[VRInGameMenu] ⏱️ Velocidad de juego cambiada a: %s (%.2f)" % [CombatPracticeConfig.get_pace_label(), new_pace])
+			_refresh_dynamic_labels()
+
+		"toggle_dummy":
+			var is_dummy: bool = CombatPracticeConfig.toggle_dummy_opponent()
+			if is_dummy:
+				_reset_enemy_for_dummy_mode()
+			print("[VRInGameMenu] 🥊 Modo rival cambiado a: %s" % CombatPracticeConfig.get_dummy_label())
+			_refresh_dynamic_labels()
+
 		"toggle_guide":
 			if is_inside_tree() and get_tree() and get_tree().root:
 				var hud = get_tree().root.find_child("VRHUD", true, false)
@@ -430,6 +444,12 @@ func _refresh_dynamic_labels() -> void:
 		var ai_ctrl: Node = enemy.get_node_or_null("CombatAIController")
 		if ai_ctrl and ai_ctrl.has_method("get_difficulty_label"):
 			button_labels[2].text = "⚔️ DIFICULTAD IA: %s" % ai_ctrl.get_difficulty_label()
+
+	if button_labels.size() > 3:
+		button_labels[3].text = "⏱️ VELOCIDAD DE JUEGO: %s" % CombatPracticeConfig.get_pace_label()
+
+	if button_labels.size() > 4:
+		button_labels[4].text = "🥊 MODO RIVAL: %s" % CombatPracticeConfig.get_dummy_label()
 
 	if sub_viewport and is_instance_valid(sub_viewport):
 		sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE if is_open else SubViewport.UPDATE_DISABLED
@@ -497,6 +517,19 @@ func _cycle_ai_difficulty() -> void:
 	ai_ctrl.set_difficulty(next_diff)
 	var label_str: String = ai_ctrl.get_difficulty_label() if ai_ctrl.has_method("get_difficulty_label") else str(next_diff)
 	print("[VRInGameMenu] ⚔️ Dificultad IA cambiada a: %s" % label_str)
+
+
+func _reset_enemy_for_dummy_mode() -> void:
+	if not is_inside_tree() or not get_tree() or not get_tree().current_scene:
+		return
+	var enemy: Node = get_tree().current_scene.find_child("EnemyCharacterInstance", true, false)
+	if not enemy or not is_instance_valid(enemy):
+		return
+	enemy.set("is_blocking", false)
+	enemy.set("is_charging_ki", false)
+	var ai_ctrl: Node = enemy.get_node_or_null("CombatAIController")
+	if ai_ctrl and ai_ctrl.has_method("reset_ai_for_character"):
+		ai_ctrl.reset_ai_for_character()
 
 
 func _get_current_stage_index() -> int:
