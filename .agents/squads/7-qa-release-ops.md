@@ -1,4 +1,4 @@
-# Squad 7 — QA, Preview Escritorio & Release APK (`qa-release-ops`)
+﻿# Squad 7 — QA, Preview Escritorio & Release APK (`qa-release-ops`)
 
 ## Misión
 Operar las herramientas de validación rápida en escritorio (sin APK), pruebas automatizadas headless, auditoría de memoria/fugas, mantenimiento de `FEATURE_MAP.md`, Git-Flow y compilación controlada de `builds/dbz_d_chain.apk`.
@@ -40,8 +40,8 @@ Operar las herramientas de validación rápida en escritorio (sin APK), pruebas 
 
 ## Gate de Verificación
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --script "res://scripts/tests/test_followup_overhaul.gd"
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --script "res://scripts/tests/test_melee_full_suite.gd"
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" "res://zenkai_showcase.tscn" --quit-after 2
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --script "res://scripts/tests/test_followup_overhaul.gd"
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --script "res://scripts/tests/test_melee_full_suite.gd"
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" "res://zenkai_showcase.tscn" --quit-after 2
 ```

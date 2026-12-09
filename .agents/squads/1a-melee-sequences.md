@@ -1,4 +1,4 @@
-# Squad 1A — Secuencias Melee & Cúpula (`melee-squad`)
+﻿# Squad 1A — Secuencias Melee & Cúpula (`melee-squad`)
 
 ## Misión
 Implementar y mantener el combate cuerpo a cuerpo en tiempo real, la Cúpula Melee, bloqueos predictivos, desvíos físicos con manos, seguimiento aéreo (Meteor Chase / Meteor Smash) y eventos dramáticos melee.
@@ -56,5 +56,5 @@ Implementar y mantener el combate cuerpo a cuerpo en tiempo real, la Cúpula Mel
 
 ## Gate de Verificación
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
 ```

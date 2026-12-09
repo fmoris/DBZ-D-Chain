@@ -1,4 +1,4 @@
-# Squad 4B — Audio, Voces & SFX (`audio-voices`)
+﻿# Squad 4B — Audio, Voces & SFX (`audio-voices`)
 
 ## Misión
 Gestionar la precarga O(1) de sonidos, bancos de voces reales de Goku y Vegeta de Zenkai Battle Royale, SFX comunes de combate (`BATTLE.nub`), espacialización 3D y mezclas de buses de audio.
@@ -25,5 +25,5 @@ Gestionar la precarga O(1) de sonidos, bancos de voces reales de Goku y Vegeta d
 
 ## Gate de Verificación
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 2
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 2
 ```

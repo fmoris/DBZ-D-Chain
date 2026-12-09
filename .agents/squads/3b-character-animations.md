@@ -1,4 +1,4 @@
-# Squad 3B — Movimientos, Rigging & Animaciones (`character-animations`)
+﻿# Squad 3B — Movimientos, Rigging & Animaciones (`character-animations`)
 
 ## Misión
 Controlar el esqueleto de 18 huesos, poses de combate, transiciones suaves (`slerp`), ragdoll físico en runtime y calibración de ejes de modelos GLB de Goku y Vegeta.
@@ -33,6 +33,6 @@ Controlar el esqueleto de 18 huesos, poses de combate, transiciones suaves (`sle
 
 ## Gate de Verificación
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --check-only --script "res://scripts/ProceduralCombatAnimator.gd"
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --check-only --script "res://scripts/ProceduralCombatAnimator.gd"
 & "d:\Mis Documentos\dbzvr\run_desktop_preview.ps1"
 ```

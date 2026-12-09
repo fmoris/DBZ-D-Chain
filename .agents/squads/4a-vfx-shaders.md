@@ -1,4 +1,4 @@
-# Squad 4A — VFX, Shaders & Partículas (`vfx-shaders`)
+﻿# Squad 4A — VFX, Shaders & Partículas (`vfx-shaders`)
 
 ## Misión
 Diseñar, optimizar y mantener todos los efectos visuales 100% Zenkai Battle Royale (auras, bio-rayos 4×4, orbes de Ki, Super Beams, explosiones 4×4, humo anime 4×4, impactos, cráteres e iluminación dinámica) a 90 FPS estables en Meta Quest 3.
@@ -32,5 +32,5 @@ Diseñar, optimizar y mantener todos los efectos visuales 100% Zenkai Battle Roy
 
 ## Gate de Verificación
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" "res://zenkai_showcase.tscn" --quit-after 2
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" "res://zenkai_showcase.tscn" --quit-after 2
 ```
