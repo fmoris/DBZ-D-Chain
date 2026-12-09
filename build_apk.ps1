@@ -8,7 +8,7 @@
 $ErrorActionPreference = "Stop"
 
 $ProjectDir = "d:\Mis Documentos\dbzvr"
-$GodotCli   = "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe"
+$GodotCli   = "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe"
 $ApkPath    = "d:\Mis Documentos\dbzvr\builds\dbz_d_chain.apk"
 $BuildsDir  = "d:\Mis Documentos\dbzvr\builds"
 $LockFile   = "d:\Mis Documentos\dbzvr\builds\.apk_build.lock"

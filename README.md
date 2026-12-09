@@ -86,17 +86,17 @@ dbzvr/
 
 ## 🛠️ Requisitos, Pruebas y Compilación APK
 
-* **Motor:** Godot Engine `4.8-beta2` (o `4.3+` compatible con el proyecto).
+* **Motor:** Godot Engine `4.8-rc3` (o `4.3+` compatible con el proyecto).
 * **Target VR:** Meta Quest (Android ARM64, OpenXR, `gl_compatibility`).
 
 ### Verificación headless (consola)
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 20
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 20
 ```
 
 ### Compilar APK Debug para Meta Quest
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --export-debug "Android" "d:\Mis Documentos\dbzvr\builds\dbz_d_chain.apk"
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --export-debug "Android" "d:\Mis Documentos\dbzvr\builds\dbz_d_chain.apk"
 ```
 
 ---

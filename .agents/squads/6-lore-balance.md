@@ -1,4 +1,4 @@
-# Squad 6 — Lore, Personajes & Balance Canon (`lore-balance`)
+﻿# Squad 6 — Lore, Personajes & Balance Canon (`lore-balance`)
 
 ## Misión
 Garantizar la fidelidad canónica de Dragon Ball Z y del GDD de DBVR en perfiles de personajes (Goku y Vegeta), transformaciones, herencia de técnicas, costos de Ki, multiplicadores de NP, estaturas 1:1 y textos/banners de combate.
@@ -28,5 +28,5 @@ Garantizar la fidelidad canónica de Dragon Ball Z y del GDD de DBVR en perfiles
 
 ## Gate de Verificación
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
 ```
