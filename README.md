@@ -2,8 +2,8 @@
 
 Experiencia de combate **1v1 en Realidad Virtual en tiempo real** inspirada en *Dragon Ball Z*, *Dragon Ball Legends* y *Yu Yu Hakusho: Tokubetsu Hen*, diseñada para **Meta Quest (OpenXR)** a **90 FPS** con soporte híbrido para **mandos Quest** y **Hand Tracking biométrico (26 huesos)**.
 
-🌐 **GitHub Pages (Web + Manual Interactivo):** <https://fmoris.github.io/DBVR/>  
-🎮 **Cómo Jugar (HTML):** [docs/manual.html](docs/manual.html) · en Pages: <https://fmoris.github.io/DBVR/manual.html>  
+🌐 **GitHub Pages (Web + Manual Interactivo):** <https://fmoris.github.io/DBZ-D-Chain/>  
+🎮 **Cómo Jugar (HTML):** [docs/manual.html](docs/manual.html) · en Pages: <https://fmoris.github.io/DBZ-D-Chain/manual.html>  
 📘 **Manual completo en Markdown:** [TUTORIAL_MECANICAS_DBZVR.md](TUTORIAL_MECANICAS_DBZVR.md)
 
 ---
