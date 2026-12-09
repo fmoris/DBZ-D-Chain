@@ -1,4 +1,4 @@
-# Squad 1B — Súper Ataques, Proyectiles & Beam Clash (`super-beam-squad`)
+﻿# Squad 1B — Súper Ataques, Proyectiles & Beam Clash (`super-beam-squad`)
 
 ## Misión
 Gestionar proyectiles de Ki (rápidos y cargados), secuencias Bullet-Time de Súper Ataques (Kamehameha, Galick Ho, Final Flash, Big Bang, Genkidama), ventanas de reacción (Z-Vanish, desvío, contención) y choques de poderes (Beam Clash).
@@ -35,5 +35,5 @@ Gestionar proyectiles de Ki (rápidos y cargados), secuencias Bullet-Time de Sú
 
 ## Gate de Verificación
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
 ```

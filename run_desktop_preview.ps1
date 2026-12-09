@@ -2,14 +2,22 @@
     [switch]$Arena,
     [switch]$Play,
     [switch]$Kami,
+    [switch]$ZenkaiTest,
+    [switch]$ZenkaiExplosion,
+    [switch]$ZenkaiMeteor,
     [switch]$MeleeHud,
     [switch]$KiAura,
     [string]$Resolution = "1440x820"
 )
-$godot = "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe"
+$godot = "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe"
 $project = "d:\Mis Documentos\dbzvr"
 
-if ($Arena -or $Play) {
+if ($ZenkaiTest -or $ZenkaiExplosion -or $ZenkaiMeteor) {
+    $zFlag = if ($ZenkaiMeteor) { "--zenkai-meteor" } elseif ($ZenkaiExplosion) { "--zenkai-explosion" } else { "--zenkai-test" }
+    $sceneArg = if ($Kami) { "res://kami_lookout_arena.tscn" } else { "res://cell_games_arena.tscn" }
+    Write-Host "[DBZVR] DEMO AUTOMATICA ZENKAI ($zFlag) — Super Vegeta + Dominio Zenkai + disparo automatico..." -ForegroundColor Yellow
+    & $godot --xr-mode off --path $project --resolution $Resolution $sceneArg -- $zFlag
+} elseif ($Arena -or $Play) {
     Write-Host "[DBZVR] PC Play/Test — Arena de Combate (Desktop $Resolution, --xr-mode off)..." -ForegroundColor Cyan
     Write-Host "  Controles: Tab=mouse | WASD=mover | Ctrl+WASD=Shunkan | V=melee | G=guardia | Z=Z-Vanish | Esc/P=menu" -ForegroundColor Gray
     Write-Host "  Click I/D=Ki Blast | R=recarga | 1-4+Space=supers | H=determinacion | X=airbrake | B=hammer | N=hold rayo | F1=HUD" -ForegroundColor Gray

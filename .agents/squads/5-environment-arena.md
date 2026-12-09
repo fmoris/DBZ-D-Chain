@@ -1,4 +1,4 @@
-# Squad 5 — Entorno, Arena & Destrucción (`environment-arena`)
+﻿# Squad 5 — Entorno, Arena & Destrucción (`environment-arena`)
 
 ## Misión
 Construir, mantener y optimizar la Arena de los Juegos de Cell (cuadrilátero de piedra 32×32m, 4 pilares angulares, llanura exterior, cordillera 360°, iluminación de entorno) y su sistema de destrucción física/visual.
@@ -25,5 +25,5 @@ Construir, mantener y optimizar la Arena de los Juegos de Cell (cuadrilátero de
 
 ## Gate de Verificación
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
 ```

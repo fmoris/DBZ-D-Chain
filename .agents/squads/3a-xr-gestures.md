@@ -1,4 +1,4 @@
-# Squad 3A — Gestos VR & Tracking OpenXR (`xr-gestures`)
+﻿# Squad 3A — Gestos VR & Tracking OpenXR (`xr-gestures`)
 
 ## Misión
 Mantener el motor gestual biométrico libre de botones (Trie-State-Machine GSS v3), la configuración OpenXR de 26 huesos, el escalado métrico 1:1 del jugador VR y el sistema de puntería/lock-on por Ki.
@@ -29,5 +29,5 @@ Mantener el motor gestual biométrico libre de botones (Trie-State-Machine GSS v
 
 ## Gate de Verificación
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
+& "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --quit-after 3
 ```
