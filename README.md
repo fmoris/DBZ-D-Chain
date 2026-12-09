@@ -1,4 +1,4 @@
-# 🐉 DBZVR — Dragon Ball VR (Godot 4.8 · Meta Quest OpenXR)
+# 🐉 DBZ: D-Chain (Godot 4.8 · Meta Quest OpenXR)
 
 Experiencia de combate **1v1 en Realidad Virtual en tiempo real** inspirada en *Dragon Ball Z*, *Dragon Ball Legends* y *Yu Yu Hakusho: Tokubetsu Hen*, diseñada para **Meta Quest (OpenXR)** a **90 FPS** con soporte híbrido para **mandos Quest** y **Hand Tracking biométrico (26 huesos)**.
 
@@ -17,7 +17,7 @@ Experiencia de combate **1v1 en Realidad Virtual en tiempo real** inspirada en *
 * **Furia, Determinación y Zenkai:**
   * **Furia (`>= 30%` déficit de BP):** Duplica la recarga de Ki (`+100%`) y ganancia de BP (`x2`).
   * **Momento de Determinación (1× por combate):** Brazos cruzados al pecho (`Grips`, `2.8 s`) ➔ `+45 Ki`, `+25%` del déficit de BP y **Zenkai Comeback**.
-  * **Estado Zenkai:** Por **Dominio** (`>= 40%` ventaja y transformado o Base `>= 70%` máx.) o **Comeback** (1 intento heroico de K.O. tras Parry Perfecto, Desvío de Súper o Determinación).
+  * **Estado Zenkai (Clímax Definitivo):** Por **Dominio** (`>= 45%` ventaja en **Acto III**: Fase 2+ o Fase 1+ con piso `>= 75%`) o **Comeback** (**máx. 1× por combate**, en Furia tras *Determinación*, *Desvío de Súper* o *ganar Beam Clash en Furia*). Ningún golpe normal ni Súper común cierra la partida: el K.O. solo ocurre con una **Acción Zenkai** (*Remate Meteoro Zenkai* en cráter, *Choque Definitivo*, o el Finisher del personaje: *Super Kamehameha* / *Genkidama* de Goku; *Final Flash* / *Final Explosion* de Vegeta).
   * **Despertar Límite:** si vas `>= 40%` atrás y el rival ya transformó, **desbloqueas** la forma; el jugador la activa con **A/X o cintura** (la IA sí puede auto-transformar).
 
 ### 2. Personajes y Transformaciones
@@ -96,7 +96,7 @@ dbzvr/
 
 ### Compilar APK Debug para Meta Quest
 ```powershell
-& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --export-debug "Android" "d:\Mis Documentos\dbzvr\builds\dbzvr.apk"
+& "D:\Download\Godot_v4.8-beta2_win64.exe\Godot_v4.8-beta2_win64_console.exe" --headless --xr-mode off --path "d:\Mis Documentos\dbzvr" --export-debug "Android" "d:\Mis Documentos\dbzvr\builds\dbz_d_chain.apk"
 ```
 
 ---

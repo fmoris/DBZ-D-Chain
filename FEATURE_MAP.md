@@ -1,6 +1,6 @@
-# FEATURE_MAP.md — DBZVR (Godot 4.3+ / 4.8 VR OpenXR)
+# FEATURE_MAP.md — DBZ: D-Chain (Godot 4.3+ / 4.8 VR OpenXR)
 
-Mapa vivo de funcionalidades, escenas, recursos, shaders y puntos de entrada de **Dragon Ball Z VR** para Meta Quest 3 (90 FPS estables).
+Mapa vivo de funcionalidades, escenas, recursos, shaders y puntos de entrada de **DBZ: D-Chain** para Meta Quest 3 (90 FPS estables).
 
 ---
 
@@ -68,7 +68,8 @@ Mapa vivo de funcionalidades, escenas, recursos, shaders y puntos de entrada de 
 
 | Componente | Ruta | Responsabilidad |
 |---|---|---|
-| **Director Dramático Cinematográfico** | [DramaticDirector.gd](file:///d:/Mis%20Documentos/dbzvr/scripts/DramaticDirector.gd) | Intros, Finishers K.O., eventos Zenkai, banners 3D, reset de estado estático entre combates y control de atmósfera/cámara lenta. |
+| **Director Dramático Cinematográfico** | [DramaticDirector.gd](file:///d:/Mis%20Documentos/dbzvr/scripts/DramaticDirector.gd) | Intros, Finishers K.O., eventos Zenkai, banners 3D (`show_center_prompt` entre fases), reset de estado estático entre combates y control de atmósfera/cámara lenta. |
+| **Menú Táctico y Configuración de Práctica** | [vr_in_game_menu.gd](file:///d:/Mis%20Documentos/dbzvr/scripts/vr_in_game_menu.gd), [CombatPracticeConfig.gd](file:///d:/Mis%20Documentos/dbzvr/scripts/CombatPracticeConfig.gd) | Menú 3D Scouter (botón Option / `Esc`/`P`) con cambio de luchador/escenario, dificultad IA, **Velocidad de Juego** VR-safe (`100%/70%/50%/35%`) y **Modo Rival Pasivo (Saco de Pruebas)** persistentes entre reinicios. |
 | **Micro-HUD Jugador (FOV cámara)** | [vr_hud.gd](file:///d:/Mis%20Documentos/dbzvr/scripts/vr_hud.gd), [vr_hud.tscn](file:///d:/Mis%20Documentos/dbzvr/vr_hud.tscn) | Micro-HUD anclado a `XRCamera3D` (SubViewport+quad, `no_depth_test`) abajo-izquierda del FOV **sin CanvasLayer** (no se ve en HMD). Hex + anillo KI + BP + iconos. Escaneo Saiyan temporal. |
 | **Destrucción de Arena e Impactos** | [ArenaDestructionManager.gd](file:///d:/Mis%20Documentos/dbzvr/scripts/ArenaDestructionManager.gd) | Física de destrucción de rocas/pilares (`PillarSpire_*`), cráteres sísmicos (`METEOR_SMASH` y Martillazo), escombros y daño ambiental AoE. |
 | **Simulador XR en Escritorio (PC Play/Test)** | [DesktopXRSimulator.gd](file:///d:/Mis%20Documentos/dbzvr/scripts/debug/DesktopXRSimulator.gd) | Emulación VR en PC (1ª persona). **Combate:** `-Arena`/`-Play`. En cúpula: Numpad 8/4/5/6/1/3 = zonas; ataque LMB jab / RMB cargado / ambos martillo; defensa LMB Trigger / RMB Grip. Fuera: WASD, Ki Blast clicks, supers 1–5, etc. |
@@ -95,5 +96,5 @@ Mapa vivo de funcionalidades, escenas, recursos, shaders y puntos de entrada de 
 
 | Componente | Ruta | Responsabilidad |
 |---|---|---|
-| **Compilador e Instalador APK Standalone** | [build_apk.ps1](file:///d:/Mis%20Documentos/dbzvr/build_apk.ps1), [build_apk.bat](file:///d:/Mis%20Documentos/dbzvr/build_apk.bat) | Compila `builds/dbzvr.apk` con lockfile en `finally`, detiene el daemon de Gradle, valida `adb devices` y solicita confirmación explícita `[S/N]` antes de instalar en Meta Quest 3 (soporta `-DryRun`). |
+| **Compilador e Instalador APK Standalone** | [build_apk.ps1](file:///d:/Mis%20Documentos/dbzvr/build_apk.ps1), [build_apk.bat](file:///d:/Mis%20Documentos/dbzvr/build_apk.bat) | Compila `builds/dbz_d_chain.apk` con lockfile en `finally`, detiene el daemon de Gradle, valida `adb devices` y solicita confirmación explícita `[S/N]` antes de instalar en Meta Quest 3 (soporta `-DryRun`). |
 | **Hook de Antigravity (`PostToolUse`)** | [hooks.json](file:///d:/Mis%20Documentos/dbzvr/.agents/hooks.json), [trigger_apk_build.ps1](file:///d:/Mis%20Documentos/dbzvr/.agents/hooks/trigger_apk_build.ps1) | Escucha `run_command` y abre `build_apk.ps1` en una ventana independiente de Windows solo tras un `git commit` exitoso con el marcador `[apk]` y sin lockfile activo (retorna `{}` en `< 1s`). |

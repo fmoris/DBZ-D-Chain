@@ -1,4 +1,4 @@
-# 🐉 Tutorial Completo de Mecánicas — Dragon Ball VR (DBZVR)
+# 🐉 Tutorial Completo de Mecánicas — DBZ: D-Chain
 
 > Guía práctica organizada **por fase y secuencia de combate** para saber exactamente qué hacer, qué gesto o botón ejecutar y cuánto Ki/BP cuesta o devuelve cada acción en **Meta Quest VR**.
 
@@ -6,7 +6,7 @@
 
 ## 0. Reglas Fundamentales del Combate (Sin barra de vida)
 
-En DBZVR **no existe barra de HP tradicional**: ganas por **Battle Power (BP / NP)**, dominio de **Ki** y remate cinematográfico.
+En **DBZ: D-Chain** **no existe barra de HP tradicional**: ganas por **Battle Power (BP / NP)**, dominio de **Ki** y remate cinematográfico.
 
 * **Ki (0–100):** Tu combustible táctico para atacar, esquivar, defender y transformar.
   * Regeneración pasiva: **+1.0 Ki/s** (tras **2.0 s** sin gastar Ki).
@@ -201,9 +201,13 @@ Cuando un ataque pesado o Martillazo te manda volando a gran velocidad:
 ### B) Estados de Remontada (`Furia`, `Determinación` y `Zenkai`)
 * **🔥 Furia (Comeback Pasivo):** Se activa si estás **`>= 30%` atrás en BP** *(o `22%` con el buff Orgullo Saiyan de Vegeta)*. Duplica velocidad de **Recarga Ki (`+100%`)**, **duplica ganancia de BP** y te da **`+0.35`** en ratio de `Ki Blasts`.
 * **🌟 Momento de Determinación (1 vez por combate):** Mientras estés en **Furia**, cruza **ambos brazos al pecho apretando solo `Grips` (SIN Gatillos)** durante **`2.8 s`** sin recibir golpes pesados ➔ otorga **`+45 Ki`**, **`+25%` de tu déficit de BP** y despierta **Zenkai Comeback**.
-* **⚡ Estado Zenkai:**
-  * **Por Dominio:** Liderar en **`>= 40%` BP** y estar transformado **o** en Base con **`>= 70%`** de tu BP máximo activo.
-  * **Por Comeback (1 intento heroico):** Al lograr **Parry Perfecto en Melee**, **Desvío de Súper con la mano** o **Determinación** estando en Furia. Tienes **1 oportunidad** de rematar con Súper/Finisher; si fallas, quedas penalizado con `0 Ki` y mitad de BP.
+* **⚡ Estado Zenkai (Acto III — Clímax Definitivo):**
+  * **Por Dominio:** Liderar en **`>= 45%` BP** estando en **Fase 2+** (`SSJ2` / `Super Vegeta` o superior) **o** en Fase 1+ con piso asegurado **`>= 75%`**.
+  * **Por Comeback (máx. 1× por combate):** Estando en **Furia**, al completar **Momento de Determinación**, **Desviar un Súper rival** o **ganar un Beam Clash en Furia**. *(Parry Perfecto / Choque de Puños en Furia otorgan Impulso de Furia: `Super Meter 100% + 15 Ki`, sin regalar Zenkai).*
+  * **Acciones Zenkai (únicas formas de K.O.):** Ningún golpe normal (V3, Martillo) ni Súper común termina la pelea. Solo sellan K.O. Zenkai:
+    * **Globales:** *Remate Meteoro Zenkai* (2 puños cerrados al frente en Follow-Up sobre rival estampado en cráter) y *Choque Definitivo* (ganar un Beam Clash con tu Finisher en Zenkai).
+    * **Goku:** *Super Kamehameha* (`SSJ+`) o *Genkidama* (solo Base).
+    * **Vegeta:** *Final Flash* (`SSJ+`) o *Final Explosion* (`Super Vegeta+`, alto riesgo drenando todo el Ki).
 
 ### C) Las 7 Mini-Escenas Dramáticas Contextuales
 Durante la pelea pueden aparecer minijuegos breves que ralentizan el mundo (`0.04x`) para premiarte con buffs temporales o permanentes:

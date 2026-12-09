@@ -100,7 +100,7 @@ func _build_ui() -> void:
 	bg.add_child(vbox)
 
 	var title := Label.new()
-	title.text = "DBZVR · CHANGELOG DE BUILD"
+	title.text = "DBZ: D-CHAIN · CHANGELOG DE BUILD"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var t_set := LabelSettings.new()
 	t_set.font_size = 30
