@@ -23,6 +23,7 @@ var _title_label: Label = null
 var _subtitle_label: Label = null
 var _panel_style: StyleBoxFlat = null
 var _accent_color: Color = Color(0.0, 0.92, 0.72, 1.0)
+var _is_hovered: bool = false
 
 
 func configure(
@@ -139,7 +140,7 @@ func configure(
 	_collision_shape = CollisionShape3D.new()
 	_collision_shape.name = "TargetCollision"
 	var box := BoxShape3D.new()
-	box.size = Vector3(panel_size_m.x * 1.05, panel_size_m.y * 1.05, 0.24)
+	box.size = Vector3(panel_size_m.x * 1.15, panel_size_m.y * 1.25, 0.55)
 	_collision_shape.shape = box
 	add_child(_collision_shape)
 
@@ -163,9 +164,22 @@ func update_texts(title_text: String, subtitle_text: String = "") -> void:
 func reset_ready() -> void:
 	_consumed = false
 	_hit_cooldown = 0.0
+	_is_hovered = false
 	scale = Vector3.ONE
 	if _material:
 		_material.albedo_color = Color.WHITE
+
+
+func set_hovered(hovered: bool) -> void:
+	if _is_hovered == hovered or _consumed:
+		return
+	_is_hovered = hovered
+	if _panel_style:
+		_panel_style.border_color = Color(1.0, 0.92, 0.25, 1.0) if hovered else _accent_color
+		_panel_style.set_border_width_all(9 if hovered else 6)
+	if _sub_viewport:
+		_sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+	scale = Vector3(1.06, 1.06, 1.06) if hovered else Vector3.ONE
 
 
 func _process(delta: float) -> void:

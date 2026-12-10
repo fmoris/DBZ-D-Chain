@@ -77,6 +77,10 @@ var _targets_root: Node3D = null
 var _active_targets: Array[Node3D] = []
 var _player_char: CharacterInstance = null
 var _hybrid_ctrl: Node = null
+var _xr_camera: Camera3D = null
+var _hovered_target: Node3D = null
+var _hovered_hit_point: Vector3 = Vector3.ZERO
+var _aim_ray_params: PhysicsRayQueryParameters3D = null
 
 
 func _ready() -> void:
@@ -112,6 +116,7 @@ func _jump_directly_to_arena() -> void:
 func _cache_xr_refs() -> void:
 	_player_char = find_child("PlayerCharacterInstance", true, false) as CharacterInstance
 	_hybrid_ctrl = find_child("HybridCombatController", true, false)
+	_xr_camera = find_child("XRCamera3D", true, false) as Camera3D
 	_set_combat_firing_enabled(current_stage >= ScreenStage.MAIN_MENU)
 
 
@@ -136,6 +141,65 @@ func _process(delta: float) -> void:
 
 		if _stage_timer >= hold_dur:
 			_advance_splash()
+
+
+func _physics_process(_delta: float) -> void:
+	if current_stage < ScreenStage.MAIN_MENU or current_stage == ScreenStage.LAUNCHING:
+		_set_hovered_target(null, Vector3.ZERO)
+		return
+	_update_camera_target_hover()
+	_converge_player_projectiles_to_hovered()
+
+
+func _update_camera_target_hover() -> void:
+	if not _xr_camera or not is_instance_valid(_xr_camera):
+		_xr_camera = find_child("XRCamera3D", true, false) as Camera3D
+	if not _xr_camera or not get_world_3d():
+		return
+	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	if not space:
+		return
+	if _aim_ray_params == null:
+		_aim_ray_params = PhysicsRayQueryParameters3D.new()
+	var origin: Vector3 = _xr_camera.global_position
+	var fwd: Vector3 = -_xr_camera.global_transform.basis.z
+	_aim_ray_params.from = origin
+	_aim_ray_params.to = origin + fwd * 12.0
+	var hit: Dictionary = space.intersect_ray(_aim_ray_params)
+	if hit and hit.get("collider") and hit["collider"].has_method("on_ki_blast_hit"):
+		_set_hovered_target(hit["collider"] as Node3D, Vector3(hit["position"]))
+	else:
+		_set_hovered_target(null, Vector3.ZERO)
+
+
+func _set_hovered_target(target: Node3D, hit_pos: Vector3) -> void:
+	if _hovered_target != target:
+		if _hovered_target and is_instance_valid(_hovered_target) and _hovered_target.has_method("set_hovered"):
+			_hovered_target.call("set_hovered", false)
+		_hovered_target = target
+		if _hovered_target and is_instance_valid(_hovered_target) and _hovered_target.has_method("set_hovered"):
+			_hovered_target.call("set_hovered", true)
+	_hovered_hit_point = hit_pos
+
+
+func _converge_player_projectiles_to_hovered() -> void:
+	if not _hovered_target or not is_instance_valid(_hovered_target):
+		return
+	var goal: Vector3 = _hovered_hit_point if _hovered_hit_point.length_squared() > 0.01 else _hovered_target.global_position
+	for child: Node in get_children():
+		if not child.name.begins_with("ProceduralKiProjectile_"):
+			continue
+		if child.get_meta("title_aim_locked", false):
+			continue
+		var vel_var: Variant = child.get("speed_velocity")
+		if vel_var is Vector3:
+			var vel: Vector3 = vel_var
+			var spd: float = vel.length()
+			if spd > 1.0:
+				var to_goal: Vector3 = (goal - (child as Node3D).global_position)
+				if to_goal.length_squared() > 0.04:
+					child.set("speed_velocity", to_goal.normalized() * spd)
+					child.set_meta("title_aim_locked", true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -426,10 +490,10 @@ func _add_target(
 func _spawn_main_menu_targets() -> void:
 	_clear_targets()
 	var stage_lbl: String = "ARENA DE CELL" if _selected_stage_path == STAGE_CELL else "PALACIO DE KAMI"
-	_add_target(&"PLAY_OFFLINE", "⚔️ JUGAR OFFLINE", "Combate 1v1 contra IA • Elegir Personaje", Vector3(-0.92, 1.92, -3.45), 0.16, Color(1.0, 0.65, 0.15, 1.0), Vector2(1.52, 0.50), "", true)
-	_add_target(&"PLAY_ONLINE", "🌐 JUGAR ONLINE", "1v1 por Código de Sala o LAN (Quest ↔ PC)", Vector3(0.92, 1.92, -3.45), -0.16, Color(0.15, 0.88, 1.0, 1.0), Vector2(1.52, 0.50), "", true)
-	_add_target(&"TOGGLE_STAGE", "🌍 %s" % stage_lbl, "Dispara para cambiar de escenario", Vector3(-0.92, 1.24, -3.45), 0.16, Color(0.32, 0.95, 0.52, 1.0), Vector2(1.52, 0.48), "", false)
-	_add_target(&"PRACTICE_MODE", "🥋 ENTRENAMIENTO", "Rival pasivo (Saco de pruebas)", Vector3(0.92, 1.24, -3.45), -0.16, Color(0.82, 0.45, 1.0, 1.0), Vector2(1.52, 0.48), "", true)
+	_add_target(&"PLAY_OFFLINE", "⚔️ JUGAR OFFLINE", "Combate 1v1 contra IA • Elegir Personaje", Vector3(-1.02, 1.86, -3.65), 0.14, Color(1.0, 0.65, 0.15, 1.0), Vector2(1.74, 0.66), "", true)
+	_add_target(&"PLAY_ONLINE", "🌐 JUGAR ONLINE", "1v1 por Código de Sala o LAN (Quest ↔ PC)", Vector3(1.02, 1.86, -3.65), -0.14, Color(0.15, 0.88, 1.0, 1.0), Vector2(1.74, 0.66), "", true)
+	_add_target(&"TOGGLE_STAGE", "🌍 %s" % stage_lbl, "Dispara para cambiar de escenario", Vector3(-1.02, 1.06, -3.65), 0.14, Color(0.32, 0.95, 0.52, 1.0), Vector2(1.74, 0.62), "", false)
+	_add_target(&"PRACTICE_MODE", "🥋 ENTRENAMIENTO", "Rival pasivo (Saco de pruebas)", Vector3(1.02, 1.06, -3.65), -0.14, Color(0.82, 0.45, 1.0, 1.0), Vector2(1.74, 0.62), "", true)
 
 
 func _spawn_character_select_targets(picking_player: bool) -> void:
