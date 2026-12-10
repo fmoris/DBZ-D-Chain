@@ -22,10 +22,10 @@ background_mode = 2
 sky = SubResource("Sky_kami")
 ambient_light_source = 3
 ambient_light_color = Color(0.68, 0.78, 0.9, 1)
-ambient_light_sky_contribution = 0.35
-ambient_light_energy = 0.55
+ambient_light_sky_contribution = 0.30
+ambient_light_energy = 0.38
 tonemap_mode = 3
-tonemap_exposure = 0.85
+tonemap_exposure = 0.76
 ssao_enabled = false
 fog_enabled = false
 
@@ -63,7 +63,7 @@ environment = SubResource("Environment_kami")
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.76604444, -0.45451948, 0.45451948, 0, 0.70710677, 0.70710677, -0.6427876, -0.5416752, 0.5416752, 0, 0, 0)
 light_color = Color(1, 0.95, 0.86, 1)
-light_energy = 0.62
+light_energy = 0.42
 shadow_enabled = true
 
 [node name="VRHUD" parent="." instance=ExtResource("5_vrhud")]

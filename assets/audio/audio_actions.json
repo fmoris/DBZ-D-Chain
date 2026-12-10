@@ -552,6 +552,107 @@
         "res://assets/audio/goku_zenkai/ssb/goku_ssb_076.ogg",
         "res://assets/audio/vegeta_zenkai/var8_ue/vegeta_ue_109.ogg"
       ]
+    },
+    "raditz.attack_effort": {
+      "label": "Raditz - Esfuerzo de Ataque",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_000.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_002.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_003.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_016.ogg"
+      ]
+    },
+    "raditz.hurt_light": {
+      "label": "Raditz - Daño Ligero",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_017.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_018.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_026.ogg"
+      ]
+    },
+    "raditz.hurt_heavy": {
+      "label": "Raditz - Daño Pesado",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_019.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_020.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_021.ogg"
+      ]
+    },
+    "raditz.ki_charge_voice": {
+      "label": "Raditz - Carga de Ki",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_004.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_005.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_006.ogg"
+      ]
+    },
+    "raditz.double_sunday_charge": {
+      "label": "Raditz - Double Sunday (Carga)",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_035.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_036.ogg"
+      ]
+    },
+    "raditz.double_sunday_fire": {
+      "label": "Raditz - Double Sunday (Disparo)",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_037.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_038.ogg"
+      ]
+    },
+    "raditz.saturday_crush_charge": {
+      "label": "Raditz - Saturday Crush (Carga)",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_040.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_042.ogg"
+      ]
+    },
+    "raditz.saturday_crush_fire": {
+      "label": "Raditz - Saturday Crush (Disparo)",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_044.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_045.ogg"
+      ]
+    },
+    "raditz.intro_taunt": {
+      "label": "Raditz - Intro / Provocación",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_047.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_048.ogg"
+      ]
+    },
+    "raditz.victory": {
+      "label": "Raditz - Victoria",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_049.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_052.ogg"
+      ]
+    },
+    "raditz.dramatic_intro": {
+      "label": "Raditz - Intro Dramática",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_047.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_053.ogg"
+      ]
+    },
+    "raditz.dramatic_finish": {
+      "label": "Raditz - Finisher Dramático",
+      "category": "Raditz",
+      "sounds": [
+        "res://assets/audio/raditz_zenkai/raditz_037.ogg",
+        "res://assets/audio/raditz_zenkai/raditz_044.ogg"
+      ]
     }
   },
   "ignored": []

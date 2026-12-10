@@ -1,0 +1,97 @@
+[gd_resource type="Resource" script_class="CharacterData" format=3]
+
+[ext_resource type="Script" uid="uid://daatd00d1xbee" path="res://scripts/resources/power_data.gd" id="1_yu3w1"]
+[ext_resource type="Script" uid="uid://bwsul7i3jdgha" path="res://scripts/resources/character_data.gd" id="2_w2v2a"]
+
+[sub_resource type="Resource" id="Resource_raditz_kiblast"]
+script = ExtResource("1_yu3w1")
+power_name = "Ki Blast Rápido"
+gesture_trigger = "ki_blast"
+ki_cost = 4.0
+base_damage_np = 180.0
+energy_color = Color(0.92, 0.25, 0.85, 0.92)
+explosion_tier = 2
+charge_action_id = "common.ki_blast_charge"
+fire_action_id = "common.ki_blast_fire"
+impact_action_id = "common.ki_blast_impact"
+anim_clip_prefix = "kidan"
+
+[sub_resource type="Resource" id="Resource_double_sunday"]
+script = ExtResource("1_yu3w1")
+power_name = "Double Sunday"
+gesture_trigger = "final_flash"
+ki_cost = 24.0
+base_damage_np = 1650.0
+projectile_speed = 38.0
+energy_color = Color(0.86, 0.22, 0.96, 0.98)
+cooldown_sec = 7.5
+charge_duration_sec = 1.6
+min_np_ratio = 0.0
+beam_clash_bonus = 1.05
+tactical_role = "Doble haz característico de Raditz; salida rápida para presionar a media distancia."
+explosion_tier = 4
+charge_action_id = "raditz.double_sunday_charge"
+fire_action_id = "raditz.double_sunday_fire"
+impact_action_id = "common.ko_finisher"
+anim_clip_prefix = "hissatsu1"
+
+[sub_resource type="Resource" id="Resource_saturday_crush"]
+script = ExtResource("1_yu3w1")
+power_name = "Saturday Crush"
+gesture_trigger = "big_bang"
+ki_cost = 30.0
+base_damage_np = 2350.0
+projectile_speed = 36.0
+energy_color = Color(0.98, 0.2, 0.65, 1.0)
+cooldown_sec = 10.5
+charge_duration_sec = 1.4
+min_np_ratio = 0.25
+beam_clash_bonus = 1.0
+tactical_role = "Esfera explosiva magenta de alto impacto y onda expansiva."
+explosion_tier = 4
+charge_action_id = "raditz.saturday_crush_charge"
+fire_action_id = "raditz.saturday_crush_fire"
+impact_action_id = "common.ko_finisher"
+anim_clip_prefix = "hissatsu2"
+
+[sub_resource type="Resource" id="Resource_shining_friday"]
+script = ExtResource("1_yu3w1")
+power_name = "Shining Friday"
+gesture_trigger = "galick_ho"
+ki_cost = 38.0
+base_damage_np = 3200.0
+projectile_speed = 40.0
+energy_color = Color(0.75, 0.12, 1.0, 1.0)
+is_finisher = true
+zenkai_banner_title = "DOBLE DOMINGO DEFINITIVO"
+zenkai_gesture_hint = "SHINING FRIDAY (MANOS AL COSTADO ➔ FRENTE)"
+cooldown_sec = 16.0
+charge_duration_sec = 2.2
+min_np_ratio = 0.5
+beam_clash_bonus = 1.15
+tactical_role = "Remate característico de la Saga Saiyan; devastador al entrar en Estado Zenkai."
+explosion_tier = 5
+charge_action_id = "raditz.double_sunday_charge"
+fire_action_id = "raditz.double_sunday_fire"
+impact_action_id = "common.ko_finisher"
+anim_clip_prefix = "hissatsu1"
+
+[resource]
+script = ExtResource("2_w2v2a")
+character_name = "Raditz (Zenkai)"
+base_np = 1500.0
+max_np = 6000.0
+scale_factor = 1.0
+body_model_path = "res://assets/models/raditz_zenkai/41_raditz_body.glb"
+hands_model_path = "res://assets/models/raditz_zenkai/raditz_hands_optimized.glb"
+api_id = 41
+race = "Saiyan"
+gender = "Male"
+affiliation = "Frieza Force"
+canonical_ki_text = "1.500"
+canonical_max_ki_text = "1.500"
+description = "Guerrero Saiyan de clase baja y hermano mayor de Goku. Perfil canon de la Saga Saiyan basado en los assets oficiales de Dragon Ball Zenkai Battle Royale (41_raditz)."
+origin_planet_name = "Vegeta"
+origin_planet_description = "Planeta natal de la raza guerrera Saiyan, destruido por Freezer."
+powers = Array[Resource]([SubResource("Resource_raditz_kiblast"), SubResource("Resource_double_sunday"), SubResource("Resource_saturday_crush"), SubResource("Resource_shining_friday")])
+transformations = Array[Resource]([])

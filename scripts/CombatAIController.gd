@@ -107,6 +107,21 @@ func _physics_process(delta: float) -> void:
 	if not enabled or not host or not is_instance_valid(host) or bool(host.get("is_match_over")) or DramaticDirector.is_dramatic_pause_active:
 		return
 
+	if CombatPracticeConfig.is_dummy_opponent():
+		if host.is_blocking:
+			host.is_blocking = false
+		if host.is_charging_ki:
+			host.is_charging_ki = false
+		if host.procedural_animator and host.procedural_animator.has_method("set_ki_recharge_phase"):
+			host.procedural_animator.set_ki_recharge_phase(0)
+		if kamehameha_vfx_sphere and is_instance_valid(kamehameha_vfx_sphere):
+			kamehameha_vfx_sphere.queue_free()
+			kamehameha_vfx_sphere = null
+		current_state = AIState.IDLE_SPACING
+		return
+
+	var pace_dt: float = CombatPracticeConfig.scale_combat_dt(delta)
+
 	# En Bullet-Time Melee la defensa/bloqueo lo gobierna exclusivamente MeleeTargetDome (evitar doble mitigación -85%)
 	if host.is_in_bullet_time:
 		if host.is_blocking:
@@ -154,17 +169,17 @@ func _physics_process(delta: float) -> void:
 
 	# Actualizar temporizadores
 	if attack_cooldown > 0.0:
-		attack_cooldown -= delta
+		attack_cooldown -= pace_dt
 	if dodge_cooldown > 0.0:
-		dodge_cooldown -= delta
+		dodge_cooldown -= pace_dt
 	if block_cooldown > 0.0:
-		block_cooldown -= delta
+		block_cooldown -= pace_dt
 	if long_chase_cooldown > 0.0:
-		long_chase_cooldown = maxf(long_chase_cooldown - delta, 0.0)
+		long_chase_cooldown = maxf(long_chase_cooldown - pace_dt, 0.0)
 	if decision_timer > 0.0:
-		decision_timer -= delta
+		decision_timer -= pace_dt
 
-	state_timer += delta
+	state_timer += pace_dt
 
 	# Capa reactiva defensiva inmediata (Esquive por paso o Bloqueo ante proyectiles)
 	_check_incoming_threats()
@@ -175,15 +190,15 @@ func _physics_process(delta: float) -> void:
 	# Ejecutar máquina de estados principal
 	match current_state:
 		AIState.IDLE_SPACING:
-			_process_state_idle_spacing(delta)
+			_process_state_idle_spacing(pace_dt)
 		AIState.KI_RECHARGE:
-			_process_state_ki_recharge(delta)
+			_process_state_ki_recharge(pace_dt)
 		AIState.KI_BLAST_VOLLEY:
-			_process_state_ki_blast_volley(delta)
+			_process_state_ki_blast_volley(pace_dt)
 		AIState.KAMEHAMEHA_CHARGE:
-			_process_state_kamehameha_charge(delta)
+			_process_state_kamehameha_charge(pace_dt)
 		AIState.DEFENSIVE_BLOCK:
-			_process_state_defensive_block(delta)
+			_process_state_defensive_block(pace_dt)
 
 
 ## Estado 1: Mantenimiento de distancia (Spacing) y órbita por casillas
@@ -714,7 +729,14 @@ func _select_ai_super_power() -> Dictionary:
 				best = p
 
 	var chosen: PowerData = best
-	if candidates.size() > 1 and randf() < 0.45:
+	if bool(host.get("is_in_zenkai_state")):
+		var finisher_candidates: Array[PowerData] = []
+		for cand in candidates:
+			if cand and cand.is_finisher:
+				finisher_candidates.append(cand)
+		if not finisher_candidates.is_empty():
+			chosen = finisher_candidates[randi() % finisher_candidates.size()]
+	elif candidates.size() > 1 and randf() < 0.45:
 		chosen = candidates[randi() % candidates.size()]
 
 	if chosen:
@@ -879,15 +901,17 @@ func _play_ai_sfx(sfx_type: String) -> void:
 		return
 
 	var char_name: String = host.character_data.character_name if (host and host.character_data) else ""
-	var is_vegeta: bool = "vegeta" in char_name.to_lower()
+	var char_low: String = char_name.to_lower()
+	var is_vegeta: bool = "vegeta" in char_low
+	var is_raditz: bool = "raditz" in char_low
 	match sfx_type:
 		"kamehameha_charge":
-			var charge_id: String = "vegeta.galick_gun_charge" if is_vegeta else AudioActionManager.get_character_action_id(char_name, "kamehameha_charge")
-			var fb_charge: AudioStream = snd_aura if is_vegeta else snd_kamehameha
+			var charge_id: String = "raditz.double_sunday_charge" if is_raditz else ("vegeta.galick_gun_charge" if is_vegeta else AudioActionManager.get_character_action_id(char_name, "kamehameha_charge"))
+			var fb_charge: AudioStream = snd_aura if (is_vegeta or is_raditz) else snd_kamehameha
 			audio_player_3d.pitch_scale = randf_range(0.92, 1.08)
 			AudioActionManager.play_action(charge_id, audio_player_3d, fb_charge)
 		"kamehameha_fire":
-			var fire_id: String = "vegeta.galick_gun_fire" if is_vegeta else AudioActionManager.get_character_action_id(char_name, "kamehameha_fire")
+			var fire_id: String = "raditz.double_sunday_fire" if is_raditz else ("vegeta.galick_gun_fire" if is_vegeta else AudioActionManager.get_character_action_id(char_name, "kamehameha_fire"))
 			audio_player_3d.pitch_scale = 0.85 * randf_range(0.92, 1.08)
 			AudioActionManager.play_action(fire_id, audio_player_3d, snd_ki_blast)
 		"ki_blast":

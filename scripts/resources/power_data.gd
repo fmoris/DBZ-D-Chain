@@ -12,6 +12,8 @@ extends Resource
 @export var unlock_requirement_transformation: String = "" # En blanco = disponible en base por defecto
 @export var forbidden_transformations: Array[String] = [] # Fases donde no se puede usar (ej: Genkidama prohibida en SSJ)
 @export var is_finisher: bool = false # Si es true, finaliza la partida al impactar en Zenkai
+@export var zenkai_banner_title: String = "" # Título dramático al sellar K.O. Zenkai
+@export var zenkai_gesture_hint: String = "" # Pista breve en aviso central cuando Zenkai está activo
 
 @export_group("Identidad Táctica y Anti-Spam")
 @export var cooldown_sec: float = 0.0

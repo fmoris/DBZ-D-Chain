@@ -230,6 +230,9 @@ func _wait_for_scene_ready() -> bool:
 	var startup_modal: Node = cur_scene.get_node_or_null("StartupChangelogModal") if cur_scene else null
 	if startup_modal and is_instance_valid(startup_modal) and startup_modal.has_method("_close_and_start"):
 		startup_modal._close_and_start()
+	var game_menu: Node = cur_scene.find_child("VRInGameMenu", true, false) if cur_scene else null
+	if game_menu and is_instance_valid(game_menu) and bool(game_menu.get("is_open")) and game_menu.has_method("close_menu"):
+		game_menu.close_menu()
 	get_tree().paused = false
 	await get_tree().process_frame
 	await get_tree().process_frame

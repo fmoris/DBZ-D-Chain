@@ -5,6 +5,7 @@ const ZenkaiAuraShader = preload("res://shaders/zenkai_aura.gdshader")
 const KiBeamShader = preload("res://shaders/ki_beam.gdshader")
 const ZENKAI_GOKU_LIB_PATH: String = "res://assets/animations/zenkai/goku_zenkai_anims.res"
 const ZENKAI_VEGETA_LIB_PATH: String = "res://assets/animations/zenkai/vegeta_zenkai_anims.res"
+const ZENKAI_RADITZ_LIB_PATH: String = "res://assets/animations/zenkai/raditz_zenkai_anims.res"
 
 const SPA_CATALOG_CLIPS: Array[Dictionary] = [
 	{"id": "idle_ground", "label": "[1] Idle Suelo (Loop)"},
@@ -76,6 +77,7 @@ const FORM_PRESETS: Array[Dictionary] = [
 	{"label": "Vegeta Super", "char_res": "res://resources/vegeta_zenkai.tres", "form": "Super Vegeta", "color": Color(1.0, 0.9, 0.0, 0.95), "lightning": true},
 	{"label": "Vegeta SSB", "char_res": "res://resources/vegeta_zenkai.tres", "form": "SSB", "color": Color(0.1, 0.7, 1.0, 0.92), "lightning": true},
 	{"label": "Vegeta Ultra Ego", "char_res": "res://resources/vegeta_zenkai.tres", "form": "Ultra Ego", "color": Color(0.68, 0.15, 0.95, 0.95), "lightning": true},
+	{"label": "Raditz Base", "char_res": "res://resources/raditz_zenkai.tres", "form": "", "color": Color(0.86, 0.22, 0.96, 0.88), "lightning": false},
 ]
 
 const MANUAL_BONES: Array[String] = [
@@ -113,6 +115,7 @@ var _frame_paused: bool = false
 var _frame_slider: HSlider = null
 var _spa_lib_goku: AnimationLibrary = null
 var _spa_lib_vegeta: AnimationLibrary = null
+var _spa_lib_raditz: AnimationLibrary = null
 var _spa_poc_player: AnimationPlayer = null
 var _spa_poc_clip: String = "idle_ground"
 var _spa_clip_selector: OptionButton = null
@@ -335,6 +338,10 @@ func _load_preset(idx: int) -> void:
 
 
 func _get_active_spa_lib() -> AnimationLibrary:
+	if _active_preset_label.contains("Raditz"):
+		if _spa_lib_raditz == null and ResourceLoader.exists(ZENKAI_RADITZ_LIB_PATH):
+			_spa_lib_raditz = load(ZENKAI_RADITZ_LIB_PATH) as AnimationLibrary
+		return _spa_lib_raditz
 	var is_veg: bool = _active_preset_label.contains("Vegeta")
 	if is_veg:
 		if _spa_lib_vegeta == null and ResourceLoader.exists(ZENKAI_VEGETA_LIB_PATH):
@@ -402,7 +409,7 @@ func _play_spa_poc_clip(clip_id: String) -> void:
 			_spa_poc_player.speed_scale = 1.0
 			_spa_poc_player.play(full_name)
 			_spa_poc_player.seek(0.0, true)
-			var rig_tag: String = "Vegeta" if _active_preset_label.contains("Vegeta") else "Goku"
+			var rig_tag: String = "Raditz" if _active_preset_label.contains("Raditz") else ("Vegeta" if _active_preset_label.contains("Vegeta") else "Goku")
 			_set_status("SPA Nativo (%s): %s [%d/48]" % [rig_tag, clip_id, _find_spa_clip_index(clip_id) + 1])
 		else:
 			_set_status("Clip SPA no encontrado: " + clip_id)
@@ -440,7 +447,7 @@ func _update_spa_poc_playback() -> void:
 			_frame_slider.set_value_no_signal(clampf(_spa_poc_player.current_animation_position / clip_len, 0.0, 1.0))
 	if _debug_hud_label != null:
 		var pos_s: float = _spa_poc_player.current_animation_position if _spa_poc_player.assigned_animation == full_name else 0.0
-		var rig_tag: String = "Vegeta" if _active_preset_label.contains("Vegeta") else "Goku"
+		var rig_tag: String = "Raditz" if _active_preset_label.contains("Raditz") else ("Vegeta" if _active_preset_label.contains("Vegeta") else "Goku")
 		var idx: int = _find_spa_clip_index(_spa_poc_clip) + 1
 		_debug_hud_label.text = "SPA NATIVO (%s) | [%d/48]\nClip: %s | %.2fs / %.2fs\nTracks: %d | Loop: %s" % [
 			rig_tag,

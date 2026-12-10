@@ -93,6 +93,8 @@ func _physics_process(delta: float) -> void:
 		if is_dead or deflection_count != deflections_before:
 			return
 
+	var pace_dt: float = CombatPracticeConfig.scale_combat_dt(delta)
+
 	# 2b. Guiado suave de seguimiento (Cargados y Devoluciones Perfectas, cero allocs)
 	if homing_strength > 0.0 and homing_target != null and is_instance_valid(homing_target):
 		var spd: float = speed_velocity.length()
@@ -108,15 +110,15 @@ func _physics_process(delta: float) -> void:
 				var desired_dir: Vector3 = to_tgt.normalized()
 				var cur_dir: Vector3 = speed_velocity / spd
 				if cur_dir.dot(desired_dir) > 0.25:
-					var steer_alpha: float = clampf(homing_strength * delta, 0.0, 0.35)
+					var steer_alpha: float = clampf(homing_strength * pace_dt, 0.0, 0.35)
 					speed_velocity = cur_dir.lerp(desired_dir, steer_alpha).normalized() * spd
 
 	# 3. Desplazamiento lineal
-	var step = speed_velocity * delta
+	var step = speed_velocity * pace_dt
 	var prev_pos = global_position
 	global_position += step
 
-	lifetime_left -= delta
+	lifetime_left -= pace_dt
 	if lifetime_left <= 0.0:
 		queue_free()
 		return
@@ -515,12 +517,9 @@ func _apply_projectile_hit(char_node: Node, caster: Node, pos: Vector3, hit_dir:
 			caster.increase_np(effective_damage * 0.55)
 			caster.check_zenkai_conditions(char_node.current_np)
 			char_node.check_zenkai_conditions(caster.current_np)
-			var is_zenkai_finisher: bool = was_launched_in_zenkai or bool(caster.get("is_in_zenkai_state")) or bool(caster.get("is_comeback_zenkai"))
-			if power and power.is_finisher and (was_launched_in_zenkai or bool(caster.get("is_in_zenkai_state"))):
+			var caster_zenkai_ok: bool = was_launched_in_zenkai or bool(caster.get("is_in_zenkai_state")) or bool(caster.get("is_comeback_zenkai"))
+			if power and power.is_finisher and caster_zenkai_ok:
 				caster.execute_finisher_hit(power)
-			elif is_zenkai_finisher and caster.has_method("trigger_zenkai_match_finish"):
-				var p_title: String = power.power_name if (power and "power_name" in power) else "Super Esfera Ki"
-				caster.trigger_zenkai_match_finish(caster, char_node, p_title)
 		return
 
 	# --- OVERHAUL TÁCTICO DE KI BLASTS (TIER 1 Y 2 CON ESCALADO DE BP) ---

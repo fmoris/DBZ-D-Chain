@@ -82,6 +82,8 @@ var l_torso_vel: Vector3 = Vector3.ZERO
 var r_torso_vel: Vector3 = Vector3.ZERO
 var super_phase1_anchor_z: float = 0.0
 var super_unusable_warn_cooldown: float = 0.0
+var _last_super_block_msg: String = ""
+var _last_super_block_timer: float = 0.0
 # Punto 3: Láser guía y suavizado de dirección (cero allocs)
 var _aim_dir_history: PackedVector3Array = PackedVector3Array()
 var _aim_dir_cursor: int = 0
@@ -229,11 +231,23 @@ func _find_xr_nodes() -> void:
 
 		if not _startup_changelog_spawned and camera and get_tree():
 			_startup_changelog_spawned = true
-			StartupChangelogModalScript.spawn_if_needed(get_tree(), camera, left_controller, right_controller)
+			if _should_open_menu_on_startup() and in_game_menu and is_instance_valid(in_game_menu):
+				in_game_menu.call_deferred("open_on_startup")
+
+
+func _should_open_menu_on_startup() -> bool:
+	if DisplayServer.get_name().to_lower().contains("headless"):
+		return false
+	for arg: String in OS.get_cmdline_user_args():
+		if arg.begins_with("--test-suite=") or arg.begins_with("--auto-test") or arg.begins_with("--zenkai-"):
+			return false
+	return true
 
 
 func _process(delta: float) -> void:
 	if delta <= 0.0:
+		return
+	if in_game_menu and is_instance_valid(in_game_menu) and bool(in_game_menu.get("is_open")):
 		return
 		
 	if not xr_origin or not left_controller or not right_controller:
@@ -324,6 +338,10 @@ func _process(delta: float) -> void:
 		recharge_exit_cooldown -= delta
 	if super_unusable_warn_cooldown > 0.0:
 		super_unusable_warn_cooldown -= delta
+	if _last_super_block_timer > 0.0:
+		_last_super_block_timer = maxf(_last_super_block_timer - delta, 0.0)
+		if _last_super_block_timer <= 0.0:
+			_last_super_block_msg = ""
 	if _transform_progress_cd > 0.0:
 		_transform_progress_cd = maxf(_transform_progress_cd - delta, 0.0)
 	if left_blast_cooldown > 0.0:
@@ -970,6 +988,76 @@ func _get_super_block_reason(player: Node, tech_name: String) -> String:
 	return best_reason
 
 
+func _player_has_super_trigger(player: Node, tech_name: String) -> bool:
+	if not player or not is_instance_valid(player):
+		return false
+	var cdata = player.get("character_data")
+	if not cdata or cdata.get("powers") == null:
+		return false
+	for p in cdata.powers:
+		if p != null and String(p.gesture_trigger) == tech_name:
+			return true
+	return false
+
+
+func _resolve_super_power(player: Node, tech_name: String) -> Resource:
+	if not player or not is_instance_valid(player):
+		return null
+	if gesture_tree and is_instance_valid(gesture_tree) and gesture_tree.has_method("resolve_power_for_action"):
+		var resolved: Resource = gesture_tree.resolve_power_for_action(player, tech_name)
+		if resolved != null:
+			return resolved
+	var cdata = player.get("character_data")
+	if cdata and cdata.get("powers") != null:
+		for p in cdata.powers:
+			if p != null and String(p.gesture_trigger) == tech_name:
+				return p
+	return null
+
+
+func _get_super_display_name(player: Node, tech_name: String) -> String:
+	var p: Resource = _resolve_super_power(player, tech_name)
+	if p != null and p.get("power_name") != null and String(p.power_name) != "":
+		return String(p.power_name)
+	return tech_name.replace("_", " ").capitalize()
+
+
+func get_super_charge_hud_state() -> Dictionary:
+	var player: Node = gesture_tree._get_player_instance() if gesture_tree else null
+	if current_super_state == SuperPowerState.CHARGING and super_power_type != "":
+		var full_c: float = 1.8
+		if player and is_instance_valid(player) and player.has_method("get_super_charge_full_sec"):
+			full_c = player.get_super_charge_full_sec(super_power_type)
+		var min_f: float = full_c * 0.55
+		if super_power_type == "genkidama":
+			var cfg_gh: KiEconomyConfig = KiEconomyConfig.get_default()
+			full_c = float(cfg_gh.genkidama_full_charge_sec) if cfg_gh.get("genkidama_full_charge_sec") != null else 4.5
+			var min_rg: float = float(cfg_gh.genkidama_min_launch_ratio) if cfg_gh.get("genkidama_min_launch_ratio") != null else 0.50
+			min_f = full_c * min_rg
+		var p_res: Resource = _resolve_super_power(player, super_power_type)
+		var col_p: Color = p_res.energy_color if (p_res != null and p_res.get("energy_color") != null) else Color(0.25, 0.85, 1.0)
+		return {
+			"active": true,
+			"tech": super_power_type,
+			"power_name": _get_super_display_name(player, super_power_type),
+			"ratio": clampf(super_charge_timer / maxf(min_f, 0.01), 0.0, 1.0),
+			"overcharge": clampf(super_charge_timer / maxf(full_c, 0.01), 0.0, 1.35),
+			"ready": super_charge_timer >= min_f,
+			"color": col_p,
+			"block_reason": ""
+		}
+	return {
+		"active": false,
+		"tech": "",
+		"power_name": "",
+		"ratio": 0.0,
+		"overcharge": 0.0,
+		"ready": false,
+		"color": Color(0.95, 0.35, 0.25),
+		"block_reason": _last_super_block_msg if _last_super_block_timer > 0.0 else ""
+	}
+
+
 func _is_super_tech_usable(player: Node, tech_name: String) -> bool:
 	if not player or not is_instance_valid(player):
 		return true
@@ -1006,6 +1094,8 @@ func _record_and_smooth_aim_dir(raw_dir: Vector3) -> Vector3:
 
 func _compute_super_raw_aim_dir(tech_name: String, is_launch_moment: bool) -> Vector3:
 	var cam_dir: Vector3 = (-camera.global_transform.basis.z).normalized() if (camera and is_instance_valid(camera)) else torso_fwd
+	if DesktopXRSimulator.is_manual_free_aim_active():
+		return cam_dir
 	var shoulder_pos: Vector3 = cam_pos_cached - Vector3(0.0, 0.16 * body_scale, 0.0)
 	var raw: Vector3 = cam_dir
 	var eff_avg_z: float = maxf(avg_torso_pos.z, (l_cam_fwd_3d_proj + r_cam_fwd_3d_proj) * 0.5)
@@ -1361,42 +1451,59 @@ func _process_super_powers(delta: float) -> void:
 		candidate_hold_timer = 0.0
 		return
 
-	# Identificar personaje activo
-	var char_name: String = "Goku"
-	if player and player.character_data:
-		char_name = player.character_data.character_name
-	var is_vegeta: bool = "VEGETA" in char_name.to_upper()
+	# Identificar poderes reales del personaje activo (100% data-driven para Goku, Vegeta, Raditz y futuros)
+	var pc_manual_super: bool = DesktopXRSimulator.is_manual_free_aim_active() and desktop_sim != null and is_instance_valid(desktop_sim)
+	var pc_req_tech: String = String(desktop_sim.call("get_requested_super_tech")) if (pc_manual_super and desktop_sim.has_method("get_requested_super_tech")) else ""
+	var pc_rel_req: bool = bool(desktop_sim.call("consume_super_release_request")) if (pc_manual_super and desktop_sim.has_method("consume_super_release_request")) else false
+	var pc_cancel_req: bool = bool(desktop_sim.call("consume_super_cancel_request")) if (pc_manual_super and desktop_sim.has_method("consume_super_cancel_request")) else false
+
+	if pc_manual_super and pc_cancel_req and current_super_state != SuperPowerState.IDLE:
+		var cancel_name: String = _get_super_display_name(player, super_power_type)
+		if gesture_tree:
+			gesture_tree._cancel_action("%s cancelado" % cancel_name)
+			gesture_tree._reset_to_idle()
+		_last_super_block_msg = "%s CANCELADO" % cancel_name.to_upper()
+		_last_super_block_timer = 1.2
+		super_cooldown = 0.15
+		_reset_super_state()
+		return
+
+	var has_final_flash: bool = _player_has_super_trigger(player, "final_flash")
+	var has_galick_ho: bool = _player_has_super_trigger(player, "galick_ho")
+	var has_big_bang: bool = _player_has_super_trigger(player, "big_bang")
+	var has_genkidama: bool = _player_has_super_trigger(player, "genkidama")
+	var has_kamehameha: bool = _player_has_super_trigger(player, "kamehameha")
 
 	# Condiciones geométricas estrictas por zona normalizada del torso
-	var vegeta_final_flash_pose: bool = is_vegeta and l_grip and r_grip and pose_wide_cross
-	var vegeta_galick_ho_pose: bool = is_vegeta and l_grip and r_grip and pose_side_hip_galick
+	var final_flash_pose: bool = has_final_flash and l_grip and r_grip and pose_wide_cross
+	var galick_ho_pose: bool = has_galick_ho and l_grip and r_grip and pose_side_hip_galick
 
-	# --- FASE 1: DETECCIÓN E INICIO DE CARGA (CON ESTABILIZACIÓN DE 0.18s) ---
+	# --- FASE 1: DETECCIÓN E INICIO DE CARGA (CON ESTABILIZACIÓN DE 0.18s; INMEDIATA EN PC) ---
 	if current_super_state == SuperPowerState.IDLE:
 		var target_tech: String = ""
 		var target_display: String = ""
 
-		if is_vegeta:
-			if vegeta_final_flash_pose:
+		if pc_manual_super:
+			if pc_req_tech != "" and _player_has_super_trigger(player, pc_req_tech):
+				target_tech = pc_req_tech
+				target_display = _get_super_display_name(player, target_tech)
+		else:
+			if final_flash_pose:
 				target_tech = "final_flash"
-				target_display = "Final Flash"
-			elif vegeta_galick_ho_pose:
+			elif galick_ho_pose:
 				target_tech = "galick_ho"
-				target_display = "Galick Ho"
-			elif (l_grip != r_grip) and melee_cooldown <= 0.0:
+			elif has_big_bang and (l_grip != r_grip) and melee_cooldown <= 0.0:
 				var is_l: bool = l_grip
 				var active_ctrl: XRController3D = left_controller if is_l else right_controller
 				var active_trig: bool = l_trig if is_l else r_trig
 				if not active_trig and _is_arm_extended_palm_forward(active_ctrl, is_l, 0.45, 0.40, 0.34):
 					target_tech = "big_bang"
-					target_display = "Big Bang Attack"
-		else:
-			if l_grip and r_grip and pose_overhead_both:
+			elif has_genkidama and l_grip and r_grip and pose_overhead_both:
 				target_tech = "genkidama"
-				target_display = "Genkidama"
-			elif l_grip and r_grip and pose_hip_kame:
+			elif has_kamehameha and l_grip and r_grip and pose_hip_kame:
 				target_tech = "kamehameha"
-				target_display = "Kamehameha"
+			if target_tech != "":
+				target_display = _get_super_display_name(player, target_tech)
 
 		if target_tech != "":
 			var can_use_target: bool = _is_super_tech_usable(player, target_tech)
@@ -1405,12 +1512,13 @@ func _process_super_powers(delta: float) -> void:
 			if not can_use_target:
 				candidate_super_tech = ""
 				candidate_hold_timer = 0.0
+				var reason: String = _get_super_block_reason(player, target_tech)
+				if reason == "":
+					reason = "[BLOQUEADO] %s no disponible." % target_display
+				_last_super_block_msg = reason
+				_last_super_block_timer = 2.0
 				if super_unusable_warn_cooldown <= 0.0:
 					super_unusable_warn_cooldown = 1.6
-					var reason: String = _get_super_block_reason(player, target_tech)
-					if reason == "":
-						var req_msg: String = "requiere SSJ o Zenkai" if target_tech == "final_flash" else "requiere Base o Zenkai"
-						reason = "[BLOQUEADO] %s no disponible (%s)." % [target_display, req_msg]
 					if gesture_tree:
 						if gesture_tree.has_signal("phase_changed"):
 							gesture_tree.emit_signal("phase_changed", reason)
@@ -1427,7 +1535,7 @@ func _process_super_powers(delta: float) -> void:
 				candidate_super_tech = target_tech
 				candidate_hold_timer = eff_dt
 
-			var pose_hold_req: float = 0.08 if in_followup else SUPER_POSE_HOLD_TIME
+			var pose_hold_req: float = 0.0 if pc_manual_super else (0.08 if in_followup else SUPER_POSE_HOLD_TIME)
 			if candidate_hold_timer >= pose_hold_req:
 				candidate_super_tech = ""
 				candidate_hold_timer = 0.0
@@ -1474,24 +1582,23 @@ func _process_super_powers(delta: float) -> void:
 
 	# --- MANTENIMIENTO DE CARGA, AUTO-UPGRADE Y CONSUMO DE KI ---
 	if current_super_state == SuperPowerState.CHARGING:
-		# Ventana de auto-upgrade (<= 0.40s): si inició Big Bang antes de cerrar el segundo grip para Final Flash / Galick Ho
-		if super_power_type == "big_bang" and super_charge_timer <= 0.40 and l_grip and r_grip and is_vegeta:
-			if vegeta_final_flash_pose or vegeta_galick_ho_pose:
-				var upgraded_tech: String = "final_flash" if vegeta_final_flash_pose else "galick_ho"
-				var upgraded_display: String = "Final Flash" if vegeta_final_flash_pose else "Galick Ho"
-				if _is_super_tech_usable(player, upgraded_tech):
-					_set_gesture_tree_charging_flag("big_bang", false)
-					_set_gesture_tree_charge_time("big_bang", 0.0)
-					super_power_type = upgraded_tech
-					super_phase1_anchor_z = avg_local_z
-					_set_gesture_tree_charging_flag(super_power_type, true)
-					_set_gesture_tree_charge_time(super_power_type, super_charge_timer)
-					if gesture_tree:
-						gesture_tree.sync_controller_gesture_state(super_power_type.to_upper() + "_CHARGE")
-						if gesture_tree.has_signal("phase_changed"):
-							gesture_tree.emit_signal("phase_changed", "%s: CARGANDO (FASE 1)" % upgraded_display.to_upper())
-						if gesture_tree.has_signal("gesture_logged"):
-							gesture_tree.emit_signal("gesture_logged", "¡Técnica actualizada a %s! Mantén los grips y concentra tu Ki." % upgraded_display, "info")
+		# Ventana de auto-upgrade (<= 0.40s): si inició Big Bang antes de cerrar el segundo grip para Final Flash / Galick Ho (solo VR)
+		if not pc_manual_super and super_power_type == "big_bang" and super_charge_timer <= 0.40 and l_grip and r_grip and (final_flash_pose or galick_ho_pose):
+			var upgraded_tech: String = "final_flash" if final_flash_pose else "galick_ho"
+			var upgraded_display: String = _get_super_display_name(player, upgraded_tech)
+			if _is_super_tech_usable(player, upgraded_tech):
+				_set_gesture_tree_charging_flag("big_bang", false)
+				_set_gesture_tree_charge_time("big_bang", 0.0)
+				super_power_type = upgraded_tech
+				super_phase1_anchor_z = avg_local_z
+				_set_gesture_tree_charging_flag(super_power_type, true)
+				_set_gesture_tree_charge_time(super_power_type, super_charge_timer)
+				if gesture_tree:
+					gesture_tree.sync_controller_gesture_state(super_power_type.to_upper() + "_CHARGE")
+					if gesture_tree.has_signal("phase_changed"):
+						gesture_tree.emit_signal("phase_changed", "%s: CARGANDO (FASE 1)" % upgraded_display.to_upper())
+					if gesture_tree.has_signal("gesture_logged"):
+						gesture_tree.emit_signal("gesture_logged", "¡Técnica actualizada a %s! Mantén los grips y concentra tu Ki." % upgraded_display, "info")
 
 		# Si se está cargando Big Bang al inicio (< 0.45s) y el usuario aprieta el gatillo de esa mano, formó puño para Melee
 		if super_power_type == "big_bang" and super_charge_timer < 0.45:
@@ -1503,6 +1610,11 @@ func _process_super_powers(delta: float) -> void:
 
 		var super_spd_mult: float = player.get_dramatic_modifier("super_charge_speed_mult", 1.0) if (player and is_instance_valid(player) and player.has_method("get_dramatic_modifier")) else 1.0
 		super_spd_mult *= VoiceCombatManager.get_charge_speed_multiplier(super_power_type)
+		if player and is_instance_valid(player) and bool(player.get("is_in_zenkai_state")):
+			var p_z_chk: Resource = _resolve_super_power(player, super_power_type)
+			if p_z_chk != null and bool(p_z_chk.get("is_finisher")):
+				var z_spd: float = float(player.get("ZENKAI_FINISHER_CHARGE_SPEED_MULT")) if player.get("ZENKAI_FINISHER_CHARGE_SPEED_MULT") != null else 1.6
+				super_spd_mult *= z_spd
 		var opp_sup: Node = player._get_opponent() if (player and is_instance_valid(player) and player.has_method("_get_opponent")) else null
 		var is_chain_fast_charge: bool = in_followup
 		if opp_sup and is_instance_valid(opp_sup):
@@ -1549,21 +1661,15 @@ func _process_super_powers(delta: float) -> void:
 			gesture_tree._update_special_charge_sphere(eff_dt)
 
 			var aim_color: Color = Color(1.0, 0.9, 0.1)
+			var p_aim_res: Resource = _resolve_super_power(player, super_power_type)
+			if p_aim_res != null and p_aim_res.get("energy_color") != null:
+				aim_color = p_aim_res.energy_color
 			var aim_origin: Vector3 = (left_controller.global_position + right_controller.global_position) * 0.5
 			if super_power_type == "big_bang":
-				aim_color = Color(1.0, 0.90, 0.15)
 				var bb_side_aim: int = int(gesture_tree.get("big_bang_hand")) if gesture_tree else 1
 				var bb_ctrl: XRController3D = left_controller if bb_side_aim == 0 else right_controller
 				if bb_ctrl:
 					aim_origin = bb_ctrl.global_position
-			elif super_power_type == "galick_ho":
-				aim_color = Color(0.85, 0.2, 1.0)
-			elif super_power_type == "final_flash":
-				aim_color = Color(1.0, 0.95, 0.3)
-			elif super_power_type == "kamehameha":
-				aim_color = Color(0.2, 0.6, 1.0)
-			elif super_power_type == "genkidama":
-				aim_color = Color(0.3, 0.8, 1.0)
 
 			var aim_dir: Vector3 = _compute_super_raw_aim_dir(super_power_type, false)
 			gesture_tree._update_aim_reticle(aim_origin, aim_dir, aim_color, true)
@@ -1610,17 +1716,19 @@ func _process_super_powers(delta: float) -> void:
 		var eff_r_z: float = maxf(maxf(r_local_z, r_cam_z), r_cam_fwd_3d_proj)
 
 		# Pulso háptico e indicación de "FASE 1 LISTA" al completar carga mínima
+		var active_display_name: String = _get_super_display_name(player, super_power_type)
 		if super_charge_timer >= min_fire_time and not super_locked_haptic:
 			super_locked_haptic = true
 			_pulse_haptic(left_controller, 180.0, 1.0, 0.20)
 			_pulse_haptic(right_controller, 180.0, 1.0, 0.20)
-			var ready_cue: String = "¡%s LISTO! ¡EMPUJA LAS MANOS AL FRENTE PARA LANZAR!" % super_power_type.to_upper()
-			if super_power_type == "final_flash":
-				ready_cue = "¡FINAL FLASH LISTO! ¡JUNTA LAS MANOS AL FRENTE PARA DISPARAR!"
-			elif super_power_type == "genkidama":
-				ready_cue = "¡GENKIDAMA LISTA! ¡BAJA LOS BRAZOS AL FRENTE PARA LANZAR!"
-			elif super_power_type == "big_bang":
-				ready_cue = "¡BIG BANG LISTO! ¡EMPUJA LA PALMA AL FRENTE O SUELTA EL GRIP!"
+			var ready_cue: String = "¡%s LISTO! SUELTA LA TECLA PARA LANZAR" % active_display_name.to_upper() if pc_manual_super else "¡%s LISTO! ¡EMPUJA LAS MANOS AL FRENTE PARA LANZAR!" % active_display_name.to_upper()
+			if not pc_manual_super:
+				if super_power_type == "final_flash":
+					ready_cue = "¡%s LISTO! ¡JUNTA LAS MANOS AL FRENTE PARA DISPARAR!" % active_display_name.to_upper()
+				elif super_power_type == "genkidama":
+					ready_cue = "¡%s LISTA! ¡BAJA LOS BRAZOS AL FRENTE PARA LANZAR!" % active_display_name.to_upper()
+				elif super_power_type == "big_bang":
+					ready_cue = "¡%s LISTO! ¡EMPUJA LA PALMA AL FRENTE O SUELTA EL GRIP!" % active_display_name.to_upper()
 			if gesture_tree and gesture_tree.has_signal("phase_changed"):
 				gesture_tree.emit_signal("phase_changed", ready_cue)
 			if gesture_tree and gesture_tree.has_signal("gesture_logged"):
@@ -1639,6 +1747,37 @@ func _process_super_powers(delta: float) -> void:
 				else:
 					_pulse_haptic(left_controller, 115.0, 0.48, 0.08)
 					_pulse_haptic(right_controller, 115.0, 0.48, 0.08)
+
+		# Modo PC Manual: mantener carga sin auto-disparo prematuro; soltar dispara determinísticamente
+		if pc_manual_super:
+			if pc_rel_req or pc_req_tech == "":
+				if super_charge_timer >= min_fire_time:
+					_hide_guide_laser()
+					_execute_super_fire(super_power_type)
+					return
+				if super_power_type == "genkidama":
+					if player and is_instance_valid(player) and player.has_method("pause_genkidama_orb"):
+						player.pause_genkidama_orb()
+					var orb_pc: Node3D = player.get_active_genkidama_orb() if (player and player.has_method("get_active_genkidama_orb")) else null
+					var pct_pc: int = int(roundf(float(orb_pc.get("charge_ratio")) * 100.0)) if orb_pc != null else 0
+					_last_super_block_msg = "GENKIDAMA EN CIELO (%d%%) — Sigue manteniendo para cargar" % pct_pc
+					_last_super_block_timer = 2.0
+					if gesture_tree:
+						if gesture_tree.has_signal("phase_changed"):
+							gesture_tree.emit_signal("phase_changed", "☁️ GENKIDAMA EN CIELO (%d%%)" % pct_pc)
+						gesture_tree._reset_to_idle()
+					super_cooldown = 0.15
+					_reset_super_state()
+					return
+				_last_super_block_msg = "%s CANCELADO: mantén hasta que esté LISTO" % active_display_name.to_upper()
+				_last_super_block_timer = 1.8
+				if gesture_tree:
+					gesture_tree._cancel_action("%s cancelado (soltado antes de completar carga)" % active_display_name)
+					gesture_tree._reset_to_idle()
+				super_cooldown = 0.15
+				_reset_super_state()
+				return
+			return
 
 		# FASE 2 CANÓNICA ("¡HAAA!"): Disparo inmediato al proyectar la postura de lanzamiento tras completar carga mínima
 		if p2_ready and _is_phase2_autofire_pose(super_power_type, eff_l_z, eff_r_z, bb_side):
@@ -1751,16 +1890,17 @@ func _execute_super_fire(tech_name: String) -> void:
 
 		var full_for_ratio: float = player.get_super_charge_full_sec(tech_name) if player.has_method("get_super_charge_full_sec") else 1.8
 		player.set("last_super_charge_time", clampf(super_charge_timer / maxf(full_for_ratio, 0.4), 0.55, 1.35))
-		var power_lookup = ""
-		match tech_name:
-			"galick_ho": power_lookup = "Galick Ho"
-			"big_bang": power_lookup = "Big Bang Attack"
-			"final_flash": power_lookup = "Final Flash"
-			"kamehameha": power_lookup = "Super Kamehameha" if player.is_in_zenkai_state else "Kamehameha"
-			"genkidama": power_lookup = "Genkidama"
-
-		var power = null
-		if player.character_data and player.character_data.powers:
+		var power: Resource = _resolve_super_power(player, tech_name)
+		if power == null and player.character_data and player.character_data.powers:
+			var power_lookup: String = ""
+			match tech_name:
+				"galick_ho": power_lookup = "Galick Ho"
+				"big_bang":
+					var in_sv_plus: bool = int(player.get("current_transformation_index")) >= 1 if player.get("current_transformation_index") != null else false
+					power_lookup = "Final Explosion" if (player.is_in_zenkai_state and in_sv_plus) else "Big Bang Attack"
+				"final_flash": power_lookup = "Final Flash"
+				"kamehameha": power_lookup = "Super Kamehameha" if player.is_in_zenkai_state else "Kamehameha"
+				"genkidama": power_lookup = "Genkidama"
 			for p in player.character_data.powers:
 				if p and p.power_name.to_lower() == power_lookup.to_lower():
 					power = p
@@ -1783,6 +1923,10 @@ func _execute_super_fire(tech_name: String) -> void:
 		# En estado Zenkai, limitar el costo para drenar el Ki disponible sin sacrificar mitad del BP justo antes del impacto
 		if player.is_in_zenkai_state:
 			ki_req = minf(ki_req, maxf(player.current_ki, 30.0))
+			if power != null and not bool(power.get("is_finisher")):
+				var dd_nf: DramaticDirector = DramaticDirector.get_active(get_tree())
+				if dd_nf and dd_nf.has_method("show_center_prompt") and player.has_method("get_available_zenkai_hint"):
+					dd_nf.show_center_prompt("⚠ SÚPER NORMAL (NO K.O.)", "PARA K.O.: " + player.get_available_zenkai_hint(), Color(1.0, 0.72, 0.22), 1.6, 2)
 
 		# Genkidama paga su Ki progresivamente al cargar el orbe en el cielo (no cobrar doble al lanzar)
 		var res: Dictionary = { "success": true, "is_life_sacrifice": false, "sacrificed_np": 0.0 }
@@ -1941,10 +2085,11 @@ func _process_transformations() -> void:
 	# Botón A (mando derecho) o X (mando izquierdo): Avanzar transformación SECUENCIALMENTE
 	# Si hay fijación activa, el edge de ax lo consume el escaneo Saiyan (KiSenseAndLockOn).
 	if just_pressed_ax:
-		if ki_lockon_system and is_instance_valid(ki_lockon_system) and bool(ki_lockon_system.get("is_target_locked")):
-			return
-		if ki_lockon_system and is_instance_valid(ki_lockon_system) and ki_lockon_system.has_method("did_consume_ax_for_scan_this_frame") and bool(ki_lockon_system.call("did_consume_ax_for_scan_this_frame")):
-			return
+		if not DesktopXRSimulator.is_manual_free_aim_active():
+			if ki_lockon_system and is_instance_valid(ki_lockon_system) and bool(ki_lockon_system.get("is_target_locked")):
+				return
+			if ki_lockon_system and is_instance_valid(ki_lockon_system) and ki_lockon_system.has_method("did_consume_ax_for_scan_this_frame") and bool(ki_lockon_system.call("did_consume_ax_for_scan_this_frame")):
+				return
 		var current_trans = player.get("current_transformation")
 		var total_forms = player.character_data.transformations.size()
 		if total_forms > 0:
@@ -2617,12 +2762,12 @@ func _process_determination(delta: float) -> void:
 	if pose_ok:
 		is_charging_determination = true
 		determination_timer += delta
-		var ratio: float = clampf(determination_timer / 2.8, 0.0, 1.0)
+		var ratio: float = clampf(determination_timer / 1.8, 0.0, 1.0)
 		if dd:
 			dd.update_determination_vfx(player, ratio, true)
 		_pulse_haptic(left_controller, 110.0, lerpf(0.25, 0.85, ratio), delta)
 		_pulse_haptic(right_controller, 110.0, lerpf(0.25, 0.85, ratio), delta)
-		if determination_timer >= 2.8:
+		if determination_timer >= 1.8:
 			is_charging_determination = false
 			determination_timer = 0.0
 			CombatActionBus.emit_action(CombatActionBus.DETERMINATION)
