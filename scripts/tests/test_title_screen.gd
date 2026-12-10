@@ -1,0 +1,123 @@
+extends SceneTree
+
+## Test automatizado headless para TitleScreenController + KiMenuTarget3D + Character Select
+## Corre en el primer tick de _process para que los Autoloads y _ready() estén inicializados.
+
+var _ran: bool = false
+
+
+func _process(_delta: float) -> bool:
+	if _ran:
+		return false
+	_ran = true
+	_run_suite()
+	return false
+
+
+func _run_suite() -> void:
+	print("=== [TestTitleScreen] Iniciando verificación empírica ===")
+
+	var title_script: GDScript = load("res://scripts/ui/TitleScreenController.gd") as GDScript
+	var packed: PackedScene = load("res://title_screen.tscn") as PackedScene
+	if packed == null or title_script == null:
+		printerr("[TestTitleScreen] FAIL: No se pudo cargar res://title_screen.tscn")
+		quit(1)
+		return
+
+	var title_node: Node3D = packed.instantiate() as Node3D
+	if title_node == null or not title_node.has_method("_advance_splash"):
+		printerr("[TestTitleScreen] FAIL: Raíz de title_screen.tscn no es TitleScreenController")
+		quit(1)
+		return
+
+	root.add_child(title_node)
+
+	# 1. Verificar etapa inicial BRAND_SPLASH (MasterPieces Forge)
+	if int(title_node.get("current_stage")) != 0:
+		printerr("[TestTitleScreen] FAIL: Etapa inicial esperada BRAND_SPLASH (0), recibida %s" % str(title_node.get("current_stage")))
+		quit(1)
+		return
+	var splash_lbl: Label = title_node.get("_splash_title") as Label
+	if splash_lbl == null or not ("MASTERPIECES FORGE" in splash_lbl.text):
+		printerr("[TestTitleScreen] FAIL: Splash no muestra MASTERPIECES FORGE")
+		quit(1)
+		return
+	print("[TestTitleScreen] PASS 1/5: Pantalla 1 (MasterPieces Forge) activa.")
+
+	# 2. Avanzar a FANMADE_NOTICE
+	title_node.call("_advance_splash")
+	if int(title_node.get("current_stage")) != 1:
+		printerr("[TestTitleScreen] FAIL: No avanzó a FANMADE_NOTICE")
+		quit(1)
+		return
+	var body_lbl: Label = title_node.get("_splash_body") as Label
+	if body_lbl == null or not ("Toriyama" in body_lbl.text):
+		printerr("[TestTitleScreen] FAIL: Aviso Fan-Made no contiene tributo a Toriyama")
+		quit(1)
+		return
+	print("[TestTitleScreen] PASS 2/5: Pantalla 2 (Fan-Made & Tributo Dragon Ball) activa.")
+
+	# 3. Avanzar a MAIN_MENU y probar impacto Ki Blast en TOGGLE_STAGE
+	title_node.call("_advance_splash")
+	var targets: Array = title_node.get("_active_targets")
+	if int(title_node.get("current_stage")) != 2 or targets.size() != 4:
+		printerr("[TestTitleScreen] FAIL: MAIN_MENU inválido (targets=%d)" % targets.size())
+		quit(1)
+		return
+
+	var stage_target: Node3D = _find_target(title_node, &"TOGGLE_STAGE")
+	if stage_target == null:
+		printerr("[TestTitleScreen] FAIL: Falta diana TOGGLE_STAGE")
+		quit(1)
+		return
+	stage_target.call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	if String(title_node.get("_selected_stage_path")) != "res://kami_lookout_arena.tscn":
+		printerr("[TestTitleScreen] FAIL: TOGGLE_STAGE no alternó a Palacio de Kami")
+		quit(1)
+		return
+	print("[TestTitleScreen] PASS 3/5: Menú Principal 3D con 4 dianas y TOGGLE_STAGE operativo.")
+
+	# 4. Flujo Online -> Character Select -> Submenú Online
+	_find_target(title_node, &"PLAY_ONLINE").call("on_ki_blast_hit", Vector3.ZERO, true, Vector3.FORWARD)
+	if int(title_node.get("current_stage")) != 3:
+		printerr("[TestTitleScreen] FAIL: PLAY_ONLINE no abrió CHAR_SELECT_PLAYER")
+		quit(1)
+		return
+	_find_target(title_node, &"CHAR_0").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	if int(title_node.get("current_stage")) != 5:
+		printerr("[TestTitleScreen] FAIL: Elegir PJ en modo Online no abrió ONLINE_SUBMENU")
+		quit(1)
+		return
+	print("[TestTitleScreen] PASS 4/5: Flujo Online -> Character Select -> Submenú Online verificado.")
+
+	# 5. Volver al Menú -> Offline -> Elegir Vegeta (Jugador) -> Elegir Raditz (Rival) -> Launching
+	_find_target(title_node, &"BACK_TO_MAIN").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	_find_target(title_node, &"PLAY_OFFLINE").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	_find_target(title_node, &"CHAR_1").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	if int(title_node.get("current_stage")) != 4:
+		printerr("[TestTitleScreen] FAIL: Elegir PJ en Offline no pasó a CHAR_SELECT_ENEMY")
+		quit(1)
+		return
+	_find_target(title_node, &"CHAR_2").call("on_ki_blast_hit", Vector3.ZERO, true, Vector3.FORWARD)
+	if int(title_node.get("current_stage")) != 6:
+		printerr("[TestTitleScreen] FAIL: Elegir Rival no inició LAUNCHING")
+		quit(1)
+		return
+	if CombatPracticeConfig.selected_player_char_path != "res://resources/vegeta_zenkai.tres" or CombatPracticeConfig.selected_enemy_char_path != "res://resources/raditz_zenkai.tres":
+		printerr("[TestTitleScreen] FAIL: Selección persistida incorrecta: %s vs %s" % [CombatPracticeConfig.selected_player_char_path, CombatPracticeConfig.selected_enemy_char_path])
+		quit(1)
+		return
+	print("[TestTitleScreen] PASS 5/5: Flujo Offline -> Character Select (Vegeta vs Raditz) -> Launch verificado.")
+	print("=== [TestTitleScreen] ALL TESTS PASSED ===")
+
+	CombatPracticeConfig.clear_selected_fighters()
+	title_node.queue_free()
+	quit(0)
+
+
+func _find_target(ctrl: Node3D, id: StringName) -> Node3D:
+	var arr: Array = ctrl.get("_active_targets")
+	for t: Node3D in arr:
+		if t.get("action_id") == id:
+			return t
+	return null

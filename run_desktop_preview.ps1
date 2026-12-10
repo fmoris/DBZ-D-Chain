@@ -1,4 +1,5 @@
 ﻿param(
+    [switch]$Title,
     [switch]$Arena,
     [switch]$Play,
     [switch]$Kami,
@@ -28,7 +29,11 @@ if (-not [string]::IsNullOrWhiteSpace($NetRelay)) { $netUserArgs += "--net-relay
 if ($NetPort -ne 7777) { $netUserArgs += "--net-port=$NetPort" }
 if (-not [string]::IsNullOrWhiteSpace($NetChar)) { $netUserArgs += "--net-char=$NetChar" }
 
-if ($ZenkaiTest -or $ZenkaiExplosion -or $ZenkaiMeteor) {
+if ($Title) {
+    Write-Host "[DBZVR] Pantalla de Inicio VR 3D (MasterPieces Forge -> Fan-Made -> Menu Ki Blast -> Character Select)..." -ForegroundColor Magenta
+    Write-Host "  Click/Espacio=saltar splash | Mouse=apuntar | LMB/RMB=Disparar Ki Blast a las opciones" -ForegroundColor Gray
+    & $godot --xr-mode off --path $project --resolution $Resolution "res://title_screen.tscn"
+} elseif ($ZenkaiTest -or $ZenkaiExplosion -or $ZenkaiMeteor) {
     $zFlag = if ($ZenkaiMeteor) { "--zenkai-meteor" } elseif ($ZenkaiExplosion) { "--zenkai-explosion" } else { "--zenkai-test" }
     $sceneArg = if ($Kami) { "res://kami_lookout_arena.tscn" } else { "res://cell_games_arena.tscn" }
     Write-Host "[DBZVR] DEMO AUTOMATICA ZENKAI ($zFlag) — Super Vegeta + Dominio Zenkai + disparo automatico..." -ForegroundColor Yellow

@@ -9,6 +9,18 @@ const PACE_PRESETS: Array[float] = [1.0, 0.70, 0.50, 0.35]
 static var gameplay_pace_scale: float = 1.0
 static var passive_dummy_opponent: bool = false
 static var no_power_cooldown: bool = false
+static var selected_player_char_path: String = ""
+static var selected_enemy_char_path: String = ""
+
+
+static func set_selected_fighters(player_path: String, enemy_path: String = "") -> void:
+	selected_player_char_path = player_path
+	selected_enemy_char_path = enemy_path
+
+
+static func clear_selected_fighters() -> void:
+	selected_player_char_path = ""
+	selected_enemy_char_path = ""
 
 
 static func get_pace_scale() -> float:

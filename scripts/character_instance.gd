@@ -342,6 +342,18 @@ var _revert_zenkai_grace_timer: float = 0.0
 
 
 func _ready() -> void:
+	var parent_is_xr: bool = get_parent() is XROrigin3D
+	if parent_is_xr and not CombatPracticeConfig.selected_player_char_path.is_empty():
+		var p_res: Resource = load(CombatPracticeConfig.selected_player_char_path)
+		if p_res is CharacterData:
+			character_data = p_res
+	elif not parent_is_xr and not CombatPracticeConfig.selected_enemy_char_path.is_empty():
+		var net_mgr: Node = get_tree().root.get_node_or_null("NetworkManager") if (get_tree() and get_tree().root) else null
+		if not net_mgr or not bool(net_mgr.call("is_online")):
+			var e_res: Resource = load(CombatPracticeConfig.selected_enemy_char_path)
+			if e_res is CharacterData:
+				character_data = e_res
+
 	if character_data:
 		setup_character()
 	if is_player:

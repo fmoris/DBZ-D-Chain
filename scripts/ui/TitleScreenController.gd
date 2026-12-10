@@ -1,0 +1,561 @@
+class_name TitleScreenController
+extends Node3D
+
+## Orquestador 3D OpenXR de inicio para DBZ: D-Chain:
+## 1. Splash de Marca: MasterPieces Forge
+## 2. Aviso Fan-Made & Tributo a Dragon Ball / Akira Toriyama
+## 3. Menú Principal 3D disparable con Ki Blasts (Offline / Online / Arena / Entrenamiento)
+## 4. Character Select 3D disparable con Ki Blasts (Goku / Vegeta / Raditz) + Submenú Online
+
+enum ScreenStage {
+	BRAND_SPLASH = 0,
+	FANMADE_NOTICE = 1,
+	MAIN_MENU = 2,
+	CHAR_SELECT_PLAYER = 3,
+	CHAR_SELECT_ENEMY = 4,
+	ONLINE_SUBMENU = 5,
+	LAUNCHING = 6
+}
+
+const KiMenuTarget3DClass = preload("res://scripts/ui/KiMenuTarget3D.gd")
+
+const STAGE_CELL: String = "res://cell_games_arena.tscn"
+const STAGE_KAMI: String = "res://kami_lookout_arena.tscn"
+
+const ROSTER: Array[Dictionary] = [
+	{
+		"key": "GOKU",
+		"name": "GOKU",
+		"sub": "9.000 BP • SSJ / SSJ2 / SSJ3 / UI",
+		"path": "res://resources/goku_zenkai.tres",
+		"portrait": "res://assets/ui_zenkai/hex_goku_base.png",
+		"color": Color(1.0, 0.58, 0.12, 1.0)
+	},
+	{
+		"key": "VEGETA",
+		"name": "VEGETA",
+		"sub": "10.000 BP • SSJ / SSJ2 / ULTRA EGO",
+		"path": "res://resources/vegeta_zenkai.tres",
+		"portrait": "res://assets/ui_zenkai/hex_vegeta_base.png",
+		"color": Color(0.20, 0.62, 1.0, 1.0)
+	},
+	{
+		"key": "RADITZ",
+		"name": "RADITZ",
+		"sub": "1.500 BP • GUERRERO SAIYAN",
+		"path": "res://resources/raditz_zenkai.tres",
+		"portrait": "res://assets/ui_zenkai/hex_raditz_base.png",
+		"color": Color(0.75, 0.25, 0.95, 1.0)
+	}
+]
+
+const BRAND_HOLD_SEC: float = 2.8
+const FANMADE_HOLD_SEC: float = 3.8
+
+var current_stage: int = ScreenStage.BRAND_SPLASH
+var _stage_timer: float = 0.0
+var _selected_stage_path: String = STAGE_CELL
+var _pending_mode: String = "OFFLINE" # "OFFLINE" | "PRACTICE" | "ONLINE"
+var _selected_player_idx: int = 0
+var _selected_enemy_idx: int = 1
+var _skip_locked: bool = false
+
+var _splash_quad: MeshInstance3D = null
+var _splash_mat: StandardMaterial3D = null
+var _splash_vp: SubViewport = null
+var _splash_title: Label = null
+var _splash_body: Label = null
+var _splash_footer: Label = null
+var _splash_panel_style: StyleBoxFlat = null
+
+var _header_quad: MeshInstance3D = null
+var _header_vp: SubViewport = null
+var _header_title: Label = null
+var _header_sub: Label = null
+
+var _targets_root: Node3D = null
+var _active_targets: Array[Node3D] = []
+var _player_char: CharacterInstance = null
+var _hybrid_ctrl: Node = null
+
+
+func _ready() -> void:
+	Engine.time_scale = 1.0
+
+	if _should_bypass_intro():
+		call_deferred("_jump_directly_to_arena")
+		return
+
+	_build_splash_panel()
+	_build_header_panel()
+
+	_targets_root = Node3D.new()
+	_targets_root.name = "KiMenuTargets"
+	add_child(_targets_root)
+
+	call_deferred("_cache_xr_refs")
+	_enter_stage(ScreenStage.BRAND_SPLASH)
+
+
+func _should_bypass_intro() -> bool:
+	for arg: String in OS.get_cmdline_user_args():
+		if arg == "--skip-intro" or arg == "--auto-test" or arg.begins_with("--auto-test=") or arg.begins_with("--test-suite=") or arg.begins_with("--net-") or arg.begins_with("--zenkai-"):
+			return true
+	return false
+
+
+func _jump_directly_to_arena() -> void:
+	if is_inside_tree() and get_tree():
+		get_tree().change_scene_to_file(STAGE_CELL)
+
+
+func _cache_xr_refs() -> void:
+	_player_char = find_child("PlayerCharacterInstance", true, false) as CharacterInstance
+	_hybrid_ctrl = find_child("HybridCombatController", true, false)
+	_set_combat_firing_enabled(current_stage >= ScreenStage.MAIN_MENU)
+
+
+func _process(delta: float) -> void:
+	if current_stage == ScreenStage.LAUNCHING:
+		return
+
+	# Mantener Ki al máximo en el menú para disparar Ki Blasts libremente
+	if _player_char and is_instance_valid(_player_char):
+		_player_char.current_ki = _player_char.get_max_ki()
+	elif current_stage >= ScreenStage.MAIN_MENU:
+		_cache_xr_refs()
+
+	if current_stage == ScreenStage.BRAND_SPLASH or current_stage == ScreenStage.FANMADE_NOTICE:
+		_stage_timer += delta
+		var hold_dur: float = BRAND_HOLD_SEC if current_stage == ScreenStage.BRAND_SPLASH else FANMADE_HOLD_SEC
+		var fade_in: float = clampf(_stage_timer / 0.55, 0.0, 1.0)
+		var fade_out: float = clampf((hold_dur - _stage_timer) / 0.55, 0.0, 1.0)
+		var alpha: float = minf(fade_in, fade_out)
+		if _splash_mat:
+			_splash_mat.albedo_color = Color(1.0, 1.0, 1.0, alpha)
+
+		if _stage_timer >= hold_dur:
+			_advance_splash()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if current_stage != ScreenStage.BRAND_SPLASH and current_stage != ScreenStage.FANMADE_NOTICE:
+		return
+	if _stage_timer < 0.7 or _skip_locked:
+		return
+	var skip_pressed: bool = false
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE]:
+			skip_pressed = true
+	elif event is InputEventMouseButton and event.pressed:
+		skip_pressed = true
+	if skip_pressed:
+		_skip_locked = true
+		_advance_splash()
+
+
+func _advance_splash() -> void:
+	_skip_locked = false
+	if current_stage == ScreenStage.BRAND_SPLASH:
+		_enter_stage(ScreenStage.FANMADE_NOTICE)
+	elif current_stage == ScreenStage.FANMADE_NOTICE:
+		_enter_stage(ScreenStage.MAIN_MENU)
+
+
+func _enter_stage(stage: int) -> void:
+	current_stage = stage
+	_stage_timer = 0.0
+
+	match stage:
+		ScreenStage.BRAND_SPLASH:
+			_set_combat_firing_enabled(false)
+			_clear_targets()
+			if _header_quad:
+				_header_quad.visible = false
+			_show_splash(
+				"MASTERPIECES FORGE",
+				"VR INTERACTIVE STUDIO",
+				"Presenta una experiencia de combate en Realidad Virtual",
+				Color(1.0, 0.78, 0.22, 1.0)
+			)
+
+		ScreenStage.FANMADE_NOTICE:
+			_set_combat_firing_enabled(false)
+			_clear_targets()
+			if _header_quad:
+				_header_quad.visible = false
+			_show_splash(
+				"PROYECTO FAN-MADE • TRIBUTO",
+				"Hecho sin fines de lucro con profunda admiración y agradecimiento\na Akira Toriyama, Bird Studio, Shueisha, Toei Animation y Bandai Namco.\n\nDragon Ball, sus personajes y universo pertenecen a sus respectivos dueños.",
+				"Gracias Maestro Toriyama por inspirar a generaciones.",
+				Color(0.25, 0.90, 1.0, 1.0)
+			)
+
+		ScreenStage.MAIN_MENU:
+			if _splash_quad:
+				_splash_quad.visible = false
+			if _header_quad:
+				_header_quad.visible = true
+			_set_header("DBZ: D-CHAIN", "🔥 ¡DISPARA UN KI BLAST A UNA OPCIÓN PARA COMENZAR! 🔥")
+			_set_combat_firing_enabled(true)
+			_spawn_main_menu_targets()
+
+		ScreenStage.CHAR_SELECT_PLAYER:
+			if _splash_quad:
+				_splash_quad.visible = false
+			if _header_quad:
+				_header_quad.visible = true
+			_set_header("SELECCIÓN DE PERSONAJE", "🥋 DISPARA UN KI BLAST A TU LUCHADOR")
+			_set_combat_firing_enabled(true)
+			_spawn_character_select_targets(true)
+
+		ScreenStage.CHAR_SELECT_ENEMY:
+			var p_name: String = String(ROSTER[_selected_player_idx]["name"])
+			_set_header("TU LUCHADOR: %s" % p_name, "👹 DISPARA UN KI BLAST A TU RIVAL IA")
+			_set_combat_firing_enabled(true)
+			_spawn_character_select_targets(false)
+
+		ScreenStage.ONLINE_SUBMENU:
+			var p_name: String = String(ROSTER[_selected_player_idx]["name"])
+			_set_header("ONLINE 1v1 • %s" % p_name, "🌐 DISPARA UN KI BLAST AL MODO DE CONEXIÓN")
+			_set_combat_firing_enabled(true)
+			_spawn_online_submenu_targets()
+
+
+func _set_combat_firing_enabled(enabled: bool) -> void:
+	if not _hybrid_ctrl or not is_instance_valid(_hybrid_ctrl):
+		_hybrid_ctrl = find_child("HybridCombatController", true, false)
+	if _hybrid_ctrl and is_instance_valid(_hybrid_ctrl):
+		_hybrid_ctrl.set_process(enabled)
+		_hybrid_ctrl.set_physics_process(enabled)
+
+
+func _build_splash_panel() -> void:
+	_splash_vp = SubViewport.new()
+	_splash_vp.name = "SplashViewport"
+	_splash_vp.size = Vector2i(1280, 640)
+	_splash_vp.transparent_bg = true
+	_splash_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_splash_vp)
+
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_splash_vp.add_child(root)
+
+	var panel := Panel.new()
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.offset_left = 36
+	panel.offset_top = 36
+	panel.offset_right = -36
+	panel.offset_bottom = -36
+
+	_splash_panel_style = StyleBoxFlat.new()
+	_splash_panel_style.bg_color = Color(0.015, 0.025, 0.045, 0.92)
+	_splash_panel_style.border_color = Color(1.0, 0.78, 0.22, 0.95)
+	_splash_panel_style.set_border_width_all(6)
+	_splash_panel_style.set_corner_radius_all(30)
+	panel.add_theme_stylebox_override("panel", _splash_panel_style)
+	root.add_child(panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox.offset_left = 60
+	vbox.offset_top = 50
+	vbox.offset_right = -60
+	vbox.offset_bottom = -50
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 26)
+	panel.add_child(vbox)
+
+	_splash_title = Label.new()
+	_splash_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var ts := LabelSettings.new()
+	ts.font_size = 76
+	ts.font_color = Color(1.0, 0.86, 0.30, 1.0)
+	ts.outline_size = 10
+	ts.outline_color = Color(0.02, 0.02, 0.04, 1.0)
+	_splash_title.label_settings = ts
+	vbox.add_child(_splash_title)
+
+	_splash_body = Label.new()
+	_splash_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_splash_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var bs := LabelSettings.new()
+	bs.font_size = 34
+	bs.font_color = Color(0.92, 0.96, 1.0, 1.0)
+	bs.outline_size = 5
+	bs.outline_color = Color(0.01, 0.02, 0.04, 0.9)
+	_splash_body.label_settings = bs
+	vbox.add_child(_splash_body)
+
+	_splash_footer = Label.new()
+	_splash_footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var fs := LabelSettings.new()
+	fs.font_size = 24
+	fs.font_color = Color(0.45, 0.95, 0.85, 0.95)
+	_splash_footer.label_settings = fs
+	vbox.add_child(_splash_footer)
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(3.4, 1.7)
+	_splash_mat = StandardMaterial3D.new()
+	_splash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_splash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_splash_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_splash_mat.albedo_texture = _splash_vp.get_texture()
+
+	_splash_quad = MeshInstance3D.new()
+	_splash_quad.name = "SplashQuad3D"
+	_splash_quad.mesh = quad
+	_splash_quad.material_override = _splash_mat
+	_splash_quad.position = Vector3(0.0, 1.75, -3.2)
+	add_child(_splash_quad)
+
+
+func _show_splash(title_txt: String, body_txt: String, footer_txt: String, accent: Color) -> void:
+	if _splash_title:
+		_splash_title.text = title_txt
+		_splash_title.label_settings.font_color = accent
+	if _splash_body:
+		_splash_body.text = body_txt
+	if _splash_footer:
+		_splash_footer.text = footer_txt
+	if _splash_panel_style:
+		_splash_panel_style.border_color = accent
+	if _splash_vp:
+		_splash_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	if _splash_quad:
+		_splash_quad.visible = true
+	if _splash_mat:
+		_splash_mat.albedo_color = Color(1.0, 1.0, 1.0, 0.0)
+
+
+func _build_header_panel() -> void:
+	_header_vp = SubViewport.new()
+	_header_vp.name = "HeaderViewport"
+	_header_vp.size = Vector2i(1200, 260)
+	_header_vp.transparent_bg = true
+	_header_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_header_vp)
+
+	var vbox := VBoxContainer.new()
+	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	vbox.add_theme_constant_override("separation", 8)
+	_header_vp.add_child(vbox)
+
+	_header_title = Label.new()
+	_header_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var ts := LabelSettings.new()
+	ts.font_size = 86
+	ts.font_color = Color(1.0, 0.84, 0.18, 1.0)
+	ts.outline_size = 12
+	ts.outline_color = Color(0.08, 0.02, 0.01, 1.0)
+	_header_title.label_settings = ts
+	vbox.add_child(_header_title)
+
+	_header_sub = Label.new()
+	_header_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var ss := LabelSettings.new()
+	ss.font_size = 32
+	ss.font_color = Color(0.35, 0.98, 0.90, 1.0)
+	ss.outline_size = 6
+	ss.outline_color = Color(0.01, 0.03, 0.05, 0.95)
+	_header_sub.label_settings = ss
+	vbox.add_child(_header_sub)
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(3.6, 0.78)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_texture = _header_vp.get_texture()
+
+	_header_quad = MeshInstance3D.new()
+	_header_quad.name = "HeaderQuad3D"
+	_header_quad.mesh = quad
+	_header_quad.material_override = mat
+	_header_quad.position = Vector3(0.0, 2.75, -3.8)
+	_header_quad.visible = false
+	add_child(_header_quad)
+
+
+func _set_header(title_txt: String, sub_txt: String) -> void:
+	if _header_title:
+		_header_title.text = title_txt
+	if _header_sub:
+		_header_sub.text = sub_txt
+	if _header_vp:
+		_header_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _clear_targets() -> void:
+	_active_targets.clear()
+	if not _targets_root:
+		return
+	for c: Node in _targets_root.get_children():
+		_targets_root.remove_child(c)
+		c.queue_free()
+
+
+func _add_target(
+	action_id: StringName,
+	title_txt: String,
+	sub_txt: String,
+	pos: Vector3,
+	yaw_rad: float,
+	color: Color,
+	panel_size: Vector2 = Vector2(1.48, 0.48),
+	portrait_path: String = "",
+	single_shot: bool = false
+) -> Node3D:
+	var t: Node3D = KiMenuTarget3DClass.new()
+	t.name = "Target_%s" % String(action_id)
+	_targets_root.add_child(t)
+	t.configure(action_id, title_txt, sub_txt, color, panel_size, portrait_path, single_shot)
+	t.set_anchor_position(pos)
+	t.rotation.y = yaw_rad
+	t.target_blasted.connect(_on_target_blasted)
+	_active_targets.append(t)
+	return t
+
+
+func _spawn_main_menu_targets() -> void:
+	_clear_targets()
+	var stage_lbl: String = "ARENA DE CELL" if _selected_stage_path == STAGE_CELL else "PALACIO DE KAMI"
+	_add_target(&"PLAY_OFFLINE", "⚔️ JUGAR OFFLINE", "Combate 1v1 contra IA • Elegir Personaje", Vector3(-0.92, 1.92, -3.45), 0.16, Color(1.0, 0.65, 0.15, 1.0), Vector2(1.52, 0.50), "", true)
+	_add_target(&"PLAY_ONLINE", "🌐 JUGAR ONLINE", "1v1 por Código de Sala o LAN (Quest ↔ PC)", Vector3(0.92, 1.92, -3.45), -0.16, Color(0.15, 0.88, 1.0, 1.0), Vector2(1.52, 0.50), "", true)
+	_add_target(&"TOGGLE_STAGE", "🌍 %s" % stage_lbl, "Dispara para cambiar de escenario", Vector3(-0.92, 1.24, -3.45), 0.16, Color(0.32, 0.95, 0.52, 1.0), Vector2(1.52, 0.48), "", false)
+	_add_target(&"PRACTICE_MODE", "🥋 ENTRENAMIENTO", "Rival pasivo (Saco de pruebas)", Vector3(0.92, 1.24, -3.45), -0.16, Color(0.82, 0.45, 1.0, 1.0), Vector2(1.52, 0.48), "", true)
+
+
+func _spawn_character_select_targets(picking_player: bool) -> void:
+	_clear_targets()
+	var x_positions: Array[float] = [-1.28, 0.0, 1.28]
+	var yaws: Array[float] = [0.22, 0.0, -0.22]
+	for i: int in range(ROSTER.size()):
+		var entry: Dictionary = ROSTER[i]
+		var act_id: StringName = StringName("CHAR_%d" % i)
+		_add_target(
+			act_id,
+			String(entry["name"]),
+			String(entry["sub"]),
+			Vector3(x_positions[i], 1.78, -3.55),
+			yaws[i],
+			entry["color"],
+			Vector2(1.02, 1.22),
+			String(entry["portrait"]),
+			true
+		)
+
+	if not picking_player:
+		_add_target(&"CHAR_RANDOM", "🎲 ALEATORIO", "Elegir rival al azar", Vector3(-0.78, 0.85, -3.35), 0.12, Color(1.0, 0.85, 0.25, 1.0), Vector2(1.22, 0.36), "", true)
+		_add_target(&"BACK_TO_MAIN", "↩ VOLVER", "Regresar al menú", Vector3(0.78, 0.85, -3.35), -0.12, Color(0.85, 0.35, 0.35, 1.0), Vector2(1.22, 0.36), "", true)
+	else:
+		_add_target(&"BACK_TO_MAIN", "↩ VOLVER", "Regresar al menú principal", Vector3(0.0, 0.85, -3.35), 0.0, Color(0.85, 0.35, 0.35, 1.0), Vector2(1.28, 0.36), "", true)
+
+
+func _spawn_online_submenu_targets() -> void:
+	_clear_targets()
+	_add_target(&"ONLINE_CREATE_ROOM", "📡 CREAR SALA ONLINE", "Código de 4 letras (Internet / Relay)", Vector3(-0.92, 1.92, -3.45), 0.16, Color(0.15, 0.92, 1.0, 1.0), Vector2(1.54, 0.50), "", true)
+	_add_target(&"ONLINE_HOST_LAN", "🔌 HOST LAN (:7777)", "Partida directa en red local", Vector3(0.92, 1.92, -3.45), -0.16, Color(0.35, 0.95, 0.55, 1.0), Vector2(1.54, 0.50), "", true)
+	_add_target(&"ONLINE_JOIN_LAN", "🔗 UNIRSE LAN (LOCAL)", "Conectar a Host LAN 127.0.0.1", Vector3(-0.92, 1.24, -3.45), 0.16, Color(1.0, 0.72, 0.20, 1.0), Vector2(1.54, 0.48), "", true)
+	_add_target(&"BACK_TO_MAIN", "↩ VOLVER", "Regresar al menú principal", Vector3(0.92, 1.24, -3.45), -0.16, Color(0.85, 0.35, 0.35, 1.0), Vector2(1.54, 0.48), "", true)
+
+
+func _on_target_blasted(action_id: StringName, _is_charged: bool) -> void:
+	if current_stage == ScreenStage.LAUNCHING:
+		return
+
+	match action_id:
+		&"PLAY_OFFLINE":
+			_pending_mode = "OFFLINE"
+			CombatPracticeConfig.passive_dummy_opponent = false
+			_enter_stage(ScreenStage.CHAR_SELECT_PLAYER)
+
+		&"PRACTICE_MODE":
+			_pending_mode = "PRACTICE"
+			CombatPracticeConfig.passive_dummy_opponent = true
+			_enter_stage(ScreenStage.CHAR_SELECT_PLAYER)
+
+		&"PLAY_ONLINE":
+			_pending_mode = "ONLINE"
+			CombatPracticeConfig.passive_dummy_opponent = false
+			_enter_stage(ScreenStage.CHAR_SELECT_PLAYER)
+
+		&"TOGGLE_STAGE":
+			_selected_stage_path = STAGE_KAMI if _selected_stage_path == STAGE_CELL else STAGE_CELL
+			var stage_lbl: String = "🌍 ARENA DE CELL" if _selected_stage_path == STAGE_CELL else "🌍 PALACIO DE KAMI"
+			for t: Node3D in _active_targets:
+				if t.get("action_id") == &"TOGGLE_STAGE":
+					t.call("update_texts", stage_lbl, "Dispara para cambiar de escenario")
+
+		&"BACK_TO_MAIN":
+			_enter_stage(ScreenStage.MAIN_MENU)
+
+		&"CHAR_0", &"CHAR_1", &"CHAR_2":
+			var idx: int = int(String(action_id).substr(5))
+			_handle_character_picked(idx)
+
+		&"CHAR_RANDOM":
+			var rand_idx: int = randi() % ROSTER.size()
+			_handle_character_picked(rand_idx)
+
+		&"ONLINE_CREATE_ROOM":
+			var p_key: String = String(ROSTER[_selected_player_idx]["key"])
+			var nm: Node = _get_network_manager()
+			if nm:
+				nm.call("create_relay_room", "", p_key, _selected_stage_path)
+			_launch_selected_arena()
+
+		&"ONLINE_HOST_LAN":
+			var p_key: String = String(ROSTER[_selected_player_idx]["key"])
+			var nm: Node = _get_network_manager()
+			if nm:
+				nm.call("host_lan", int(nm.get("DEFAULT_LAN_PORT")), p_key, _selected_stage_path)
+			_launch_selected_arena()
+
+		&"ONLINE_JOIN_LAN":
+			var p_key: String = String(ROSTER[_selected_player_idx]["key"])
+			var nm: Node = _get_network_manager()
+			if nm:
+				nm.call("join_lan", "127.0.0.1", int(nm.get("DEFAULT_LAN_PORT")), p_key)
+			_launch_selected_arena()
+
+
+func _get_network_manager() -> Node:
+	if is_inside_tree() and get_tree() and get_tree().root:
+		return get_tree().root.get_node_or_null("NetworkManager")
+	return null
+
+
+func _handle_character_picked(idx: int) -> void:
+	if current_stage == ScreenStage.CHAR_SELECT_PLAYER:
+		_selected_player_idx = clampi(idx, 0, ROSTER.size() - 1)
+		if _pending_mode == "ONLINE":
+			CombatPracticeConfig.set_selected_fighters(String(ROSTER[_selected_player_idx]["path"]), "")
+			_enter_stage(ScreenStage.ONLINE_SUBMENU)
+		else:
+			_enter_stage(ScreenStage.CHAR_SELECT_ENEMY)
+	elif current_stage == ScreenStage.CHAR_SELECT_ENEMY:
+		_selected_enemy_idx = clampi(idx, 0, ROSTER.size() - 1)
+		CombatPracticeConfig.set_selected_fighters(
+			String(ROSTER[_selected_player_idx]["path"]),
+			String(ROSTER[_selected_enemy_idx]["path"])
+		)
+		_launch_selected_arena()
+
+
+func _launch_selected_arena() -> void:
+	current_stage = ScreenStage.LAUNCHING
+	_set_header("¡PREPARANDO COMBATE!", "Cargando arena...")
+	var tw: Tween = create_tween()
+	if tw:
+		tw.tween_interval(0.35)
+		tw.tween_callback(func():
+			if is_inside_tree() and get_tree():
+				get_tree().change_scene_to_file(_selected_stage_path)
+		)
+	elif is_inside_tree() and get_tree():
+		get_tree().call_deferred("change_scene_to_file", _selected_stage_path)
