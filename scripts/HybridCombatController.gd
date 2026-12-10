@@ -236,12 +236,7 @@ func _find_xr_nodes() -> void:
 
 
 func _should_open_menu_on_startup() -> bool:
-	if DisplayServer.get_name().to_lower().contains("headless"):
-		return false
-	for arg: String in OS.get_cmdline_user_args():
-		if arg.begins_with("--test-suite=") or arg.begins_with("--auto-test") or arg.begins_with("--zenkai-"):
-			return false
-	return true
+	return false
 
 
 func _process(delta: float) -> void:

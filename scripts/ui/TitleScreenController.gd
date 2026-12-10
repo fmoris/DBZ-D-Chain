@@ -233,7 +233,7 @@ func _set_combat_firing_enabled(enabled: bool) -> void:
 func _build_splash_panel() -> void:
 	_splash_vp = SubViewport.new()
 	_splash_vp.name = "SplashViewport"
-	_splash_vp.size = Vector2i(1280, 640)
+	_splash_vp.size = Vector2i(1680, 780)
 	_splash_vp.transparent_bg = true
 	_splash_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 	add_child(_splash_vp)
@@ -244,6 +244,7 @@ func _build_splash_panel() -> void:
 
 	var panel := Panel.new()
 	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.clip_contents = true
 	panel.offset_left = 36
 	panel.offset_top = 36
 	panel.offset_right = -36
@@ -259,18 +260,19 @@ func _build_splash_panel() -> void:
 
 	var vbox := VBoxContainer.new()
 	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
-	vbox.offset_left = 60
-	vbox.offset_top = 50
-	vbox.offset_right = -60
-	vbox.offset_bottom = -50
+	vbox.offset_left = 96
+	vbox.offset_top = 64
+	vbox.offset_right = -96
+	vbox.offset_bottom = -64
 	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_constant_override("separation", 26)
+	vbox.add_theme_constant_override("separation", 30)
 	panel.add_child(vbox)
 
 	_splash_title = Label.new()
 	_splash_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_splash_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var ts := LabelSettings.new()
-	ts.font_size = 76
+	ts.font_size = 64
 	ts.font_color = Color(1.0, 0.86, 0.30, 1.0)
 	ts.outline_size = 10
 	ts.outline_color = Color(0.02, 0.02, 0.04, 1.0)
@@ -297,7 +299,7 @@ func _build_splash_panel() -> void:
 	vbox.add_child(_splash_footer)
 
 	var quad := QuadMesh.new()
-	quad.size = Vector2(3.4, 1.7)
+	quad.size = Vector2(4.0, 1.86)
 	_splash_mat = StandardMaterial3D.new()
 	_splash_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_splash_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -308,7 +310,7 @@ func _build_splash_panel() -> void:
 	_splash_quad.name = "SplashQuad3D"
 	_splash_quad.mesh = quad
 	_splash_quad.material_override = _splash_mat
-	_splash_quad.position = Vector3(0.0, 1.75, -3.2)
+	_splash_quad.position = Vector3(0.0, 1.72, -3.45)
 	add_child(_splash_quad)
 
 
