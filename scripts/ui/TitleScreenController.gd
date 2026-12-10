@@ -117,6 +117,9 @@ func _cache_xr_refs() -> void:
 	_player_char = find_child("PlayerCharacterInstance", true, false) as CharacterInstance
 	_hybrid_ctrl = find_child("HybridCombatController", true, false)
 	_xr_camera = find_child("XRCamera3D", true, false) as Camera3D
+	var xr_orig: Node3D = find_child("Player_XROrigin3D", true, false) as Node3D
+	if xr_orig:
+		xr_orig.set_meta("lock_locomotion", true)
 	_set_combat_firing_enabled(current_stage >= ScreenStage.MAIN_MENU)
 
 

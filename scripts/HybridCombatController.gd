@@ -2403,6 +2403,8 @@ func _process_hud_toggle(delta: float) -> void:
 func _process_grid_step_movement(delta: float) -> void:
 	if not left_controller or not right_controller or not xr_origin:
 		return
+	if bool(xr_origin.get_meta("lock_locomotion", false)):
+		return
 
 	if step_cooldown > 0.0:
 		step_cooldown -= delta
