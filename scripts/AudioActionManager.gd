@@ -99,6 +99,8 @@ func play_action(action_id: String, player: Node, fallback: AudioStream = null, 
 
 func get_character_action_id(character_name: String, suffix: String) -> String:
 	var lower := character_name.to_lower()
+	if "raditz" in lower:
+		return "raditz." + suffix
 	if "vegeta" in lower:
 		return "vegeta." + suffix
 	if "goku" in lower:

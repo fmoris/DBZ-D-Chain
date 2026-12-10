@@ -119,10 +119,13 @@ func load_library(library_path: String) -> bool:
 	return not _clips.is_empty()
 
 
-func load_default_for_character(is_vegeta: bool, form_name: String = "") -> bool:
+func load_default_for_character(is_vegeta: bool, form_name: String = "", rig_id: String = "") -> bool:
 	var f_up: String = form_name.to_upper()
+	var r_low: String = rig_id.to_lower()
 	var file_name: String = "goku_base_anims.json"
-	if is_vegeta:
+	if r_low == "raditz":
+		file_name = "raditz_base_anims.json"
+	elif is_vegeta or r_low == "vegeta":
 		if "SSB" in f_up or "BLUE" in f_up or "EGO" in f_up:
 			file_name = "vegeta_ssb_anims.json"
 		elif "SUPER" in f_up or "SSJ2" in f_up:

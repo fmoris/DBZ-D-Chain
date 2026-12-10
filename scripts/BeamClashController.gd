@@ -181,13 +181,15 @@ func _process(delta: float) -> void:
 
 	# delta no afectado por time_scale para la duración real
 	var real_delta = delta / maxf(Engine.time_scale, 0.01)
-	clash_timer += real_delta
+	var pace_dt: float = CombatPracticeConfig.scale_combat_dt(real_delta)
+	clash_timer += pace_dt
 
 	# 1. Procesar empuje del jugador humano (VR)
 	_process_player_inputs(real_delta)
 
 	# 2. Procesar resistencia de la IA
-	_process_ai_resistance(real_delta)
+	if not CombatPracticeConfig.is_dummy_opponent():
+		_process_ai_resistance(pace_dt)
 
 	clash_ratio = clampf(clash_ratio, CLASH_WIN_ATK_RATIO, CLASH_WIN_DEF_RATIO)
 
@@ -503,27 +505,38 @@ func _resolve_clash(winner: Node3D, loser: Node3D, winning_tech: String) -> void
 	if winner and winner.get("is_in_zenkai_state"):
 		clash_damage *= 1.5
 
-	var was_winner_zenkai: bool = bool(winner and is_instance_valid(winner) and winner.get("is_in_zenkai_state"))
+	var winner_can_ko: bool = (
+		winner != null and is_instance_valid(winner)
+		and winner.has_method("can_power_name_trigger_zenkai_ko")
+		and bool(winner.can_power_name_trigger_zenkai_ko(winning_tech))
+	)
 	var dir_to_loser: Vector3 = (loser.global_position - winner.global_position).normalized() if (winner and loser) else Vector3.BACK
 	if loser and is_instance_valid(loser) and loser.has_method("take_hit"):
 		loser.take_hit(clash_damage, dir_to_loser, false)
-		if not was_winner_zenkai and not bool(loser.get("is_match_over")) and loser.has_method("launch_ballistic"):
+		var loser_pinned: bool = loser.has_method("is_pinned_by_crash") and loser.is_pinned_by_crash()
+		if loser_pinned:
+			loser.set("velocity", Vector3.ZERO)
+			loser.set("is_knocked_back", false)
+			loser.set("is_ballistic_launch", false)
+		elif not winner_can_ko and not bool(loser.get("is_match_over")) and loser.has_method("launch_ballistic"):
 			var loser_root: Node3D = loser.get_spatial_root() if loser.has_method("get_spatial_root") else loser
 			var win_root: Node3D = winner.get_spatial_root() if (winner and winner.has_method("get_spatial_root")) else winner
 			var cur_p: Vector3 = loser_root.global_position
 			var g_h: float = loser.get_ground_elevation(cur_p) if loser.has_method("get_ground_elevation") else 0.0
-			if not bool(loser.get("is_player")):
-				loser_root.global_position.y = maxf(cur_p.y, g_h + 0.85)
+			var height_above_ground: float = cur_p.y - g_h
 			var h_dir: Vector3 = Vector3(cur_p.x - win_root.global_position.x, 0.0, cur_p.z - win_root.global_position.z) if win_root else Vector3(dir_to_loser.x, 0.0, dir_to_loser.z)
 			h_dir = h_dir.normalized() if h_dir.length_squared() >= 0.01 else Vector3.BACK
-			var raw_imp: Vector3 = h_dir * 29.0 + Vector3.UP * 9.5
-			var impulse: Vector3 = loser.clamp_launch_angle_diagonal(raw_imp, 30.0, h_dir) if loser.has_method("clamp_launch_angle_diagonal") else raw_imp
-			var win_bp: float = maxf(float(winner.get("current_np")) if (winner and winner.get("current_np") != null) else 10000.0, 100.0)
-			loser.launch_ballistic(impulse, 1.18, 10.5)
-			if loser.has_method("enter_airborne_launched"):
-				loser.enter_airborne_launched(win_bp, 1.35, impulse.length())
-			if bool(loser.get("is_player")) and loser.has_method("begin_air_brake"):
-				loser.begin_air_brake(impulse.length(), clash_damage, win_bp, 10.5)
+			var slam_h_lim: float = float(loser.get("SUPER_GROUND_SLAM_HEIGHT")) if loser.get("SUPER_GROUND_SLAM_HEIGHT") != null else 2.2
+			if height_above_ground <= slam_h_lim and dir_to_loser.y <= 0.15 and loser.has_method("apply_super_ground_slam"):
+				loser.apply_super_ground_slam(h_dir, 18.0, winner)
+			else:
+				var impulse: Vector3 = loser.build_directional_launch_impulse(dir_to_loser, 21.0, h_dir) if loser.has_method("build_directional_launch_impulse") else (dir_to_loser.normalized() * 21.0)
+				var win_bp: float = maxf(float(winner.get("current_np")) if (winner and winner.get("current_np") != null) else 10000.0, 100.0)
+				loser.launch_ballistic(impulse, 1.65, 18.0)
+				if loser.has_method("enter_airborne_launched"):
+					loser.enter_airborne_launched(win_bp, 1.35, impulse.length())
+				if bool(loser.get("is_player")) and loser.has_method("begin_air_brake"):
+					loser.begin_air_brake(impulse.length(), clash_damage, win_bp, 18.0)
 		elif loser.has_method("apply_knockback"):
 			loser.apply_knockback(dir_to_loser, 16.0, 2.4)
 
@@ -538,9 +551,10 @@ func _resolve_clash(winner: Node3D, loser: Node3D, winning_tech: String) -> void
 			winner.recharge_ki(float(KiEconomyConfig.get_default().super_clash_win_ki))
 		if winner.has_method("increase_np"):
 			winner.increase_np(clash_damage * 0.65)
-		if was_winner_zenkai and winner.has_method("trigger_zenkai_match_finish"):
-			winner.trigger_zenkai_match_finish(winner, loser, winning_tech)
-		elif (bool(winner.get("is_in_furia")) or clash_timer >= 2.8) and winner.has_method("trigger_comeback_zenkai"):
+		if winner_can_ko and winner.has_method("trigger_zenkai_match_finish"):
+			var clash_ko_title: String = winner.get_zenkai_finisher_banner_title(winning_tech) if winner.has_method("get_zenkai_finisher_banner_title") else winning_tech
+			winner.trigger_zenkai_match_finish(winner, loser, "CHOQUE DEFINITIVO: %s" % clash_ko_title)
+		elif bool(winner.get("is_in_furia")) and winner.has_method("trigger_comeback_zenkai"):
 			winner.trigger_comeback_zenkai()
 
 	_spawn_colossal_explosion()

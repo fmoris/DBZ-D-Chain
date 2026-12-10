@@ -139,6 +139,12 @@ var _last_status_override_active: bool = false
 var _last_player_hex_path: String = ""
 var _last_enemy_hex_path: String = ""
 var _last_rival_form_text: String = ""
+var _last_zenkai_progress_pct: int = -1
+var _last_zenkai_needs_act3: bool = false
+var _last_zenkai_cb_sec: int = -1
+var _last_zenkai_hint: String = ""
+var _desktop_sim_checked: bool = false
+var _is_desktop_sim_active: bool = false
 
 func _ready() -> void:
 	if not sub_viewport or not hud_mesh:
@@ -411,6 +417,8 @@ func _build_dragon_ball_hud() -> void:
 
 	status_pill_label = Label.new()
 	status_pill_label.text = ""
+	status_pill_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_pill_label.custom_minimum_size = Vector2(360, 0)
 	var pill_set := LabelSettings.new()
 	pill_set.font_size = 15
 	pill_set.font_color = Color(1.0, 0.78, 0.28)
@@ -855,9 +863,14 @@ func _update_vignette_overlay(delta: float) -> void:
 			target_col = Color(0.20, 0.35, 0.98, 1.0)
 			target_intensity = 0.52 + pulse_01 * 0.24
 			target_inner = 0.28
-		elif in_zenkai or (e_np_val > 100.0 and cur_np_val > e_np_val * 1.35):
+		elif in_zenkai:
+			var is_cb_v: bool = bool(player_instance.get("is_comeback_zenkai"))
+			target_col = Color(1.0, 0.42, 0.08, 1.0) if is_cb_v else Color(1.0, 0.90, 0.14, 1.0)
+			target_intensity = 0.62 + pulse_01 * 0.28
+			target_inner = 0.24 - pulse_01 * 0.04
+		elif e_np_val > 100.0 and cur_np_val > e_np_val * 1.35:
 			target_col = Color(1.0, 0.85, 0.18, 1.0)
-			target_intensity = 0.48 + pulse_01 * 0.22
+			target_intensity = 0.45 + pulse_01 * 0.18
 			target_inner = 0.30
 		elif form_idx >= 0:
 			target_col = Color(1.0, 0.78, 0.15, 1.0)
@@ -919,6 +932,7 @@ func _refresh_power_slots() -> void:
 			_cooldowns_panel.visible = false
 		return
 	var slots: Array = player_instance.get_super_cooldown_slots()
+	var z_active_slots: bool = bool(player_instance.get("is_in_zenkai_state"))
 	var visible_count: int = 0
 	for i in range(_power_slot_icons.size()):
 		var pslot: Control = _power_slot_icons[i].get_parent() as Control
@@ -938,8 +952,10 @@ func _refresh_power_slots() -> void:
 		var rem_cd: float = float(info.get("cd", 0.0))
 		var locked: bool = bool(info.get("locked", false))
 		var ready: bool = bool(info.get("ready", false))
+		var is_fin_slot: bool = bool(info.get("is_finisher", false))
 		var overlay: String = ""
 		var tint := Color(0.85, 0.98, 1.0, 1.0)
+		var ov_col := Color(1.0, 1.0, 1.0, 1.0)
 		if rem_cd > 0.05:
 			overlay = "%.0f" % ceilf(rem_cd)
 			tint = Color(0.50, 0.55, 0.60, 0.60)
@@ -947,10 +963,21 @@ func _refresh_power_slots() -> void:
 			overlay = "%d" % int(info.get("meter", 0.0))
 			tint = Color(0.55, 0.55, 0.60, 0.45)
 		elif ready:
-			overlay = ""
-			tint = Color(0.90, 1.0, 1.0, 1.0)
+			if z_active_slots and is_fin_slot:
+				overlay = "K.O."
+				tint = Color(1.0, 0.94, 0.24, 1.0)
+				ov_col = Color(1.0, 0.92, 0.20, 1.0)
+			elif z_active_slots and not is_fin_slot:
+				overlay = ""
+				tint = Color(0.60, 0.65, 0.72, 0.48)
+			else:
+				overlay = ""
+				tint = Color(1.0, 0.90, 0.45, 1.0) if is_fin_slot else Color(0.90, 1.0, 1.0, 1.0)
 		if _power_slot_overlays[i].text != overlay:
 			_power_slot_overlays[i].text = overlay
+			_hud_dirty = true
+		if _power_slot_overlays[i].label_settings and _power_slot_overlays[i].label_settings.font_color != ov_col:
+			_power_slot_overlays[i].label_settings.font_color = ov_col
 			_hud_dirty = true
 		if _power_slot_icons[i].modulate != tint:
 			_power_slot_icons[i].modulate = tint
@@ -973,9 +1000,18 @@ func _update_dbz_hud_elements(delta: float) -> void:
 
 	# 3. Actualizar único pill dinámico prioritario (Guardia Rota > Zenkai > Furia > Guardia > Buff Dramático > Acción transitoria)
 	if player_instance and is_instance_valid(player_instance):
+		if not _desktop_sim_checked and is_inside_tree() and get_tree() and get_tree().root:
+			_desktop_sim_checked = true
+			_is_desktop_sim_active = get_tree().root.find_child("DesktopXRSimulator", true, false) != null
+
 		var g_state: int = 2 if player_instance.get("is_guard_broken") else (1 if player_instance.get("is_blocking") else 0)
-		var z_active: bool = bool(player_instance.get("is_in_zenkai_state"))
-		var z_comeback: bool = bool(player_instance.get("is_comeback_zenkai")) or String(player_instance.get("zenkai_source")) == "comeback"
+		var z_state: Dictionary = player_instance.get_zenkai_hud_state() if player_instance.has_method("get_zenkai_hud_state") else {}
+		var z_active: bool = bool(z_state.get("active", bool(player_instance.get("is_in_zenkai_state"))))
+		var z_comeback: bool = bool(z_state.get("is_comeback", bool(player_instance.get("is_comeback_zenkai"))))
+		var z_cb_sec: int = int(ceilf(float(z_state.get("comeback_remaining_sec", 0.0))))
+		var z_prog_pct: int = int(roundf(float(z_state.get("progress_ratio", 0.0)) * 100.0))
+		var z_needs_act3: bool = bool(z_state.get("needs_act_iii", false))
+		var z_hint_now: String = String(z_state.get("finisher_hint_pc" if _is_desktop_sim_active else "finisher_hint_vr", ""))
 		var f_active: bool = bool(player_instance.get("is_in_furia"))
 		var buff_text: String = player_instance.get_active_buff_summary() if player_instance.has_method("get_active_buff_summary") else ""
 		var has_override: bool = _status_override_timer > 0.0 and _status_override_text != ""
@@ -987,6 +1023,10 @@ func _update_dbz_hud_elements(delta: float) -> void:
 			g_state != _last_guard_state
 			or z_active != _last_zenkai_state
 			or z_comeback != _last_zenkai_comeback
+			or z_cb_sec != _last_zenkai_cb_sec
+			or z_prog_pct != _last_zenkai_progress_pct
+			or z_needs_act3 != _last_zenkai_needs_act3
+			or z_hint_now != _last_zenkai_hint
 			or f_active != _last_furia_state
 			or buff_text != _last_buff_text
 			or has_override != _last_status_override_active
@@ -996,22 +1036,37 @@ func _update_dbz_hud_elements(delta: float) -> void:
 		_last_guard_state = g_state
 		_last_zenkai_state = z_active
 		_last_zenkai_comeback = z_comeback
+		_last_zenkai_cb_sec = z_cb_sec
+		_last_zenkai_progress_pct = z_prog_pct
+		_last_zenkai_needs_act3 = z_needs_act3
+		_last_zenkai_hint = z_hint_now
 		_last_furia_state = f_active
 		_last_buff_text = buff_text
 		_last_status_override_active = has_override
 		_last_approach_pct = app_pct if show_approach else -1
 
+		if status_pill_style:
+			var want_border: int = 2 if z_active else 0
+			if status_pill_style.border_width_left != want_border:
+				status_pill_style.border_width_left = want_border
+				status_pill_style.border_width_top = want_border
+				status_pill_style.border_width_right = want_border
+				status_pill_style.border_width_bottom = want_border
+				status_pill_style.bg_color = Color(0.10, 0.05, 0.0, 0.78) if z_active else Color(0.0, 0.0, 0.0, 0.22)
+				_hud_dirty = true
+
 		if g_state == 2:
 			_apply_pill_appearance("⚠ GUARDIA ROTA", Color(1.0, 0.25, 0.25), Color(1.0, 0.22, 0.22, 0.95))
 		elif z_active:
-			var z_pill_txt: String = "⚡ ZENKAI COMEBACK" if z_comeback else "🔥 ZENKAI DOMINIO"
-			var col_z := Color(1.0, 0.65, 0.15) if z_comeback else Color(1.0, 0.45, 0.15)
+			var z_head: String = ("⚡ ZENKAI COMEBACK · %ds" % maxi(z_cb_sec, 1)) if z_comeback else "🔥 MODO ZENKAI · K.O. LISTO"
+			var z_pill_txt: String = "%s\n▶ %s" % [z_head, z_hint_now] if z_hint_now != "" else z_head
+			var col_z := Color(1.0, 0.72, 0.18) if z_comeback else Color(1.0, 0.88, 0.22)
 			_pulse_redraw_accum += delta
 			if _pulse_redraw_accum >= 0.08 or state_changed:
 				zenkai_pulse_timer += _pulse_redraw_accum * 7.5
 				_pulse_redraw_accum = 0.0
 				var pulse_z: float = (sin(zenkai_pulse_timer) + 1.0) * 0.5
-				col_z = Color(1.0, 0.35 + pulse_z * 0.60, 0.12)
+				col_z = Color(1.0, 0.48 + pulse_z * 0.48, 0.14) if z_comeback else Color(1.0, 0.72 + pulse_z * 0.26, 0.16)
 				_apply_pill_appearance(z_pill_txt, col_z, col_z)
 			elif state_changed:
 				_apply_pill_appearance(z_pill_txt, col_z, col_z)
@@ -1023,9 +1078,9 @@ func _update_dbz_hud_elements(delta: float) -> void:
 				_pulse_redraw_accum = 0.0
 				var pulse_f: float = (sin(zenkai_pulse_timer) + 1.0) * 0.5
 				col_f = Color(1.0, 0.35 + pulse_f * 0.45, 0.10)
-				_apply_pill_appearance("⚡ FURIA x2", col_f, col_f)
+				_apply_pill_appearance("⚡ FURIA x2 (Determinación 1.8s ➔ Zenkai)", col_f, col_f)
 			elif state_changed:
-				_apply_pill_appearance("⚡ FURIA x2", col_f, col_f)
+				_apply_pill_appearance("⚡ FURIA x2 (Determinación 1.8s ➔ Zenkai)", col_f, col_f)
 		elif g_state == 1:
 			_apply_pill_appearance("🛡 GUARDIA", Color(1.0, 0.92, 0.25), Color(1.0, 0.88, 0.20, 0.90))
 		elif buff_text != "":
@@ -1041,6 +1096,10 @@ func _update_dbz_hud_elements(delta: float) -> void:
 				_apply_pill_appearance("⚔️ ¡ZONA MELEE: %d%%!" % app_pct, Color(1.0, 0.38, 0.10), Color(1.0, 0.28, 0.08, 0.96))
 			else:
 				_apply_pill_appearance("⚔️ VENTANA MELEE: %d%%" % app_pct, Color(1.0, 0.72, 0.22), Color(1.0, 0.65, 0.15, 0.92))
+		elif z_needs_act3:
+			_apply_pill_appearance("⚡ TRANSFÓRMATE PARA MODO ZENKAI", Color(1.0, 0.86, 0.24), Color(1.0, 0.78, 0.15, 0.90))
+		elif z_prog_pct >= 58:
+			_apply_pill_appearance("⚡ PROGRESO ZENKAI: %d%%" % mini(z_prog_pct, 99), Color(1.0, 0.82, 0.26), Color(1.0, 0.74, 0.18, 0.88))
 		elif state_changed:
 			_apply_pill_appearance("", Color.WHITE, Color.WHITE)
 
@@ -1592,7 +1651,8 @@ func _update_moves_guide_text(is_controller: bool) -> void:
 			text += "• [color=#ffcc00]Finisher Martillazo DBZ [-%d Ki]:[/color] Ambos puños arriba 0.85s y bajar (Estrella contra el suelo)\n" % int(cfg.melee_hammer_cost)
 			text += "• [color=#00e5ff]Movimiento / Altura:[/color] Stick Derecho (Pasos 3m) | Click Der = Subir / Izq = Bajar\n"
 			text += "• [color=#00e5ff]Transformar / Base:[/color] Pulsa [A/X] o Puños a la Cintura (Grip+Trigger 1.2s) | [B/Y] Revertir\n"
-			text += "• [color=#ff8833]Determinación (Furia, 1x):[/color] Brazos cruzados al pecho + Grips (sin Gatillos) 2.8s\n"
+			text += "• [color=#ff8833]Determinación (Furia, 1x):[/color] Brazos cruzados al pecho + Grips (sin Gatillos) 1.8s ➔ Zenkai Comeback\n"
+			text += "• [color=#ffe066][b]MODO ZENKAI (K.O. FINAL):[/b][/color] Lanza tu Finisher marcado [K.O.] (Final Flash / Final Explosion) o Remate en Cráter (2 Puños al Frente / Grips+Gatillos)\n"
 			text += "• [color=#ff5555]Último Aliento:[/color] Si lanzas sin Ki, quemarás Fuerza Vital (BP)\n"
 			text += "• [color=#aaaaaa]Ocultar/Ver Guía:[/color] Click Joystick / Botón Menú\n"
 		else:
@@ -1613,7 +1673,8 @@ func _update_moves_guide_text(is_controller: bool) -> void:
 			text += "• [color=#ffcc00]Finisher Martillazo DBZ [-%d Ki]:[/color] Ambos puños arriba 0.85s y bajar (Estrella contra el suelo)\n" % int(cfg.melee_hammer_cost)
 			text += "• [color=#00e5ff]Movimiento / Altura:[/color] Stick Derecho (Pasos 3m) | Click Der = Subir / Izq = Bajar\n"
 			text += "• [color=#00e5ff]Transformar / Base:[/color] Pulsa [A/X] o Puños a la Cintura (Grip+Trigger 1.2s) | [B/Y] Revertir\n"
-			text += "• [color=#ff8833]Determinación (Furia, 1x):[/color] Brazos cruzados al pecho + Grips (sin Gatillos) 2.8s\n"
+			text += "• [color=#ff8833]Determinación (Furia, 1x):[/color] Brazos cruzados al pecho + Grips (sin Gatillos) 1.8s ➔ Zenkai Comeback\n"
+			text += "• [color=#ffe066][b]MODO ZENKAI (K.O. FINAL):[/b][/color] Lanza tu Finisher marcado [K.O.] (Super Kamehameha / Genkidama) o Remate en Cráter (2 Puños al Frente / Grips+Gatillos)\n"
 			text += "• [color=#ff5555]Último Aliento:[/color] Si lanzas sin Ki, quemarás Fuerza Vital (BP)\n"
 			text += "• [color=#aaaaaa]Ocultar/Ver Guía:[/color] Click Joystick / Botón Menú\n"
 	else:
@@ -1627,6 +1688,7 @@ func _update_moves_guide_text(is_controller: bool) -> void:
 			text += "• [color=#00e5ff]Recarga Ki (2 Fases):[/color] Puños cruzados al pecho -> Puños a la cadera\n"
 			text += "• [color=#00e5ff]Guardia / Desvío / Melee:[/color] Puños al pecho | Manotazo veloz | Puño al frente\n"
 			text += "• [color=#00e5ff]Transformar:[/color] Manos a la cadera con Ki 100% y extender dedos\n"
+			text += "• [color=#ffe066][b]MODO ZENKAI (K.O. FINAL):[/b][/color] Lanza Final Flash (SSJ) / Final Explosion (Super Vegeta) o Remate Meteoro en Cráter\n"
 			text += "• [color=#ff5555]Último Aliento:[/color] Si lanzas sin Ki, quemarás Fuerza Vital (BP)\n"
 		else:
 			text += "[color=#ffe066][b]GESTOS BIOMÉTRICOS DE GOKU (HAND TRACKING):[/b][/color]\n"
@@ -1637,6 +1699,7 @@ func _update_moves_guide_text(is_controller: bool) -> void:
 			text += "• [color=#00e5ff]Recarga Ki (2 Fases):[/color] Puños cruzados al pecho -> Puños a la cadera\n"
 			text += "• [color=#00e5ff]Guardia / Desvío / Melee:[/color] Puños cruzados | Manotazo veloz | Puñetazo\n"
 			text += "• [color=#00e5ff]Transformar:[/color] Manos a la cadera con Ki 100% y extender dedos\n"
+			text += "• [color=#ffe066][b]MODO ZENKAI (K.O. FINAL):[/b][/color] Lanza Super Kamehameha (SSJ) / Genkidama (Base) o Remate Meteoro en Cráter\n"
 			text += "• [color=#ff5555]Último Aliento:[/color] Si lanzas sin Ki, quemarás Fuerza Vital (BP)\n"
 	moves_guide_label.text = text
 	if moves_guide_viewport and is_instance_valid(moves_guide_viewport):

@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DBZ: D-Chain — Manual del Jugador PC</title>
+<style>
+  :root {
+    --bg: #070b12;
+    --panel: #0d1522;
+    --panel-alt: #111c2d;
+    --border: #1e3a5f;
+    --scouter: #00f0a8;
+    --gold: #ffd43b;
+    --orange: #ff8c1a;
+    --red: #ff3b30;
+    --purple: #d946ef;
+    --cyan: #38bdf8;
+    --green: #22c55e;
+    --text: #e6eef8;
+    --muted: #93a7c2;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
+    background: radial-gradient(circle at top center, #11223b 0%, var(--bg) 55%);
+    color: var(--text);
+    line-height: 1.55;
+    padding: 28px 18px 64px;
+  }
+
+  .container {
+    max-width: 1080px;
+    margin: 0 auto;
+  }
+
+  header {
+    background: linear-gradient(135deg, rgba(0, 240, 168, 0.12), rgba(255, 212, 59, 0.12));
+    border: 2px solid var(--scouter);
+    border-radius: 18px;
+    padding: 28px 32px;
+    text-align: center;
+    box-shadow: 0 0 36px rgba(0, 240, 168, 0.14);
+    margin-bottom: 28px;
+  }
+
+  header h1 {
+    font-size: 2.2rem;
+    letter-spacing: 1px;
+    color: var(--gold);
+    text-shadow: 0 2px 14px rgba(255, 212, 59, 0.35);
+    margin-bottom: 8px;
+  }
+
+  header p {
+    color: var(--muted);
+    font-size: 1.02rem;
+  }
+
+  .nav-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-top: 18px;
+  }
+
+  .nav-pills a {
+    text-decoration: none;
+    color: var(--text);
+    background: rgba(255,255,255,0.06);
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    transition: 0.15s ease;
+  }
+
+  .nav-pills a:hover {
+    border-color: var(--gold);
+    color: var(--gold);
+  }
+
+  section {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px 26px;
+    margin-bottom: 22px;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  }
+
+  h2 {
+    font-size: 1.42rem;
+    color: var(--scouter);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  h3 {
+    font-size: 1.08rem;
+    color: var(--gold);
+    margin: 18px 0 10px;
+  }
+
+  p, li { color: var(--text); font-size: 0.96rem; }
+  ul, ol { padding-left: 20px; margin-bottom: 10px; }
+  li { margin-bottom: 6px; }
+
+  kbd {
+    display: inline-block;
+    background: #18263b;
+    border: 1px solid #3c5d8a;
+    border-bottom: 3px solid #284166;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-family: Consolas, 'Cascadia Code', monospace;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--gold);
+    white-space: nowrap;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 10px;
+    font-size: 0.93rem;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 10px 12px;
+    border-bottom: 1px solid #1a2d47;
+    vertical-align: top;
+  }
+
+  th {
+    background: var(--panel-alt);
+    color: var(--gold);
+    font-weight: 700;
+    font-size: 0.86rem;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+
+  tr:hover td { background: rgba(255,255,255,0.025); }
+
+  .grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+    margin-top: 12px;
+  }
+
+  .card {
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+  }
+
+  .card h4 {
+    color: var(--gold);
+    margin-bottom: 8px;
+    font-size: 1.05rem;
+  }
+
+  .halo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+    margin: 14px 0 18px;
+  }
+
+  .halo {
+    border-radius: 12px;
+    padding: 14px;
+    background: var(--panel-alt);
+    border-left: 5px solid;
+  }
+
+  .halo.red { border-color: var(--red); }
+  .halo.amber { border-color: var(--orange); }
+  .halo.green { border-color: var(--green); }
+  .halo.gold { border-color: var(--gold); }
+
+  .halo strong { display: block; margin-bottom: 4px; font-size: 0.96rem; }
+  .halo p { font-size: 0.88rem; color: var(--muted); }
+
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    margin-right: 4px;
+  }
+
+  .b-cyan { background: rgba(56,189,248,0.18); color: var(--cyan); border: 1px solid rgba(56,189,248,0.45); }
+  .b-orange { background: rgba(255,140,26,0.18); color: var(--orange); border: 1px solid rgba(255,140,26,0.45); }
+  .b-red { background: rgba(255,59,48,0.18); color: #ff6b63; border: 1px solid rgba(255,59,48,0.45); }
+  .b-purple { background: rgba(217,70,239,0.18); color: #f08cff; border: 1px solid rgba(217,70,239,0.45); }
+  .b-green { background: rgba(34,197,94,0.18); color: #4ade80; border: 1px solid rgba(34,197,94,0.45); }
+  .b-gold { background: rgba(255,212,59,0.18); color: var(--gold); border: 1px solid rgba(255,212,59,0.45); }
+
+  .callout {
+    background: rgba(0, 240, 168, 0.08);
+    border: 1px solid rgba(0, 240, 168, 0.35);
+    border-radius: 10px;
+    padding: 12px 16px;
+    margin-top: 12px;
+    font-size: 0.92rem;
+  }
+
+  .warn { color: #ff7b72; font-weight: 600; }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.86rem;
+    margin-top: 26px;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>⚡ DBZ: D-CHAIN — MANUAL DE PC ⚡</h1>
+    <p>Guía completa de controles, apuntado libre (Free-Aim), combos Melee, semáforo de halos y defensas por técnica.</p>
+    <div class="nav-pills">
+      <a href="#inicio">1. Inicio y Menú</a>
+      <a href="#reglas">2. Reglas Base</a>
+      <a href="#controles">3. Controles</a>
+      <a href="#supers">4. Súper Poderes</a>
+      <a href="#ataque">5. Cómo Atacar</a>
+      <a href="#defensa">6. Cómo Defenderse</a>
+      <a href="#eventos">7. Choques y Lore</a>
+    </div>
+  </header>
+
+  <section id="inicio">
+    <h2>1. Inicio Rápido y Menú Táctico</h2>
+    <ul>
+      <li><strong>Ejecutar en PC:</strong> haz doble clic en <kbd>Jugar_PC.bat</kbd> (lanza <code>DBZ_D_Chain.exe --xr-mode off</code> sin intentar abrir un visor VR).</li>
+      <li><strong>Menú inicial en pausa:</strong> al abrir el juego entras directo al <strong>Menú Táctico</strong> con el combate congelado. Ahí puedes cambiar tu luchador (<strong>Goku / Vegeta / Raditz</strong>), el rival IA, el escenario (<strong>Arena de Cell / Palacio de Kami</strong>), dificultad, velocidad, modo saco de pruebas y cooldown libre.</li>
+      <li><strong>Navegar el Menú:</strong> <kbd>W</kbd>/<kbd>S</kbd>, <kbd>↑</kbd>/<kbd>↓</kbd> o <strong>Rueda del mouse</strong> • Confirmar: <kbd>Enter</kbd>, <kbd>Espacio</kbd> o <kbd>Click Izq</kbd> • Entrar/Salir: <kbd>Esc</kbd> o <kbd>P</kbd> (o elegir <strong>▶ COMENZAR / CONTINUAR COMBATE</strong>).</li>
+      <li><strong>Pantalla:</strong> <kbd>Tab</kbd> libera o recaptura el cursor del mouse • <kbd>F1</kbd> oculta/muestra la guía de controles.</li>
+    </ul>
+  </section>
+
+  <section id="reglas">
+    <h2>2. Reglas Fundamentales del Combate</h2>
+    <div class="grid-3">
+      <div class="card">
+        <h4>Sin Barra de HP (Ki y NP)</h4>
+        <p>El <strong>Ki</strong> alimenta ataques, bloqueos y Vanish (recarga con <kbd>R</kbd>). El <strong>NP (Nivel de Poder)</strong> mide tu dominio y desbloquea técnicas/transformaciones con <strong>umbrales irreversibles</strong> en <strong>25%, 50%, 75% y 100%</strong>.</p>
+      </div>
+      <div class="card">
+        <h4>Apuntado Libre PC (Sin Auto-Aim)</h4>
+        <p>En PC <strong>no existe auto-aim ni homing</strong>. Tus Ki Blasts, Súper Poderes, Lluvia de Ki y golpes en Melee van exactamente al punto de tu <strong>crosshair central</strong>.</p>
+      </div>
+      <div class="card">
+        <h4>Furia, Zenkai y Victoria (K.O.)</h4>
+        <p>Quedar &gt;30% atrás activa <strong>Furia</strong> (bonos de Ki y NP). Ganas ejecutando un <strong>Finisher K.O. en Estado Zenkai</strong> o por <strong>agotamiento total de Ki</strong> del rival.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="controles">
+    <h2>3. Controles Generales (Fase Libre)</h2>
+    <table>
+      <thead>
+        <tr><th>Acción</th><th>Control</th><th>Descripción</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Mira / Cabeza</strong></td><td><strong>Mover mouse</strong></td><td>Mira libre 360° sin auto-aim (crosshair central).</td></tr>
+        <tr><td><strong>Moverse</strong></td><td><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></td><td>Desplazamiento táctico en 4 direcciones relativo a tu mira.</td></tr>
+        <tr><td><strong>Subir / Bajar vuelo</strong></td><td><kbd>Espacio</kbd> / <kbd>C</kbd></td><td>Elevación y descenso vertical.</td></tr>
+        <tr><td><strong>Vanish / Shunkan Idō</strong></td><td><kbd>Shift</kbd> + <kbd>WASD</kbd></td><td>Teletransporte al flanco en Fase Libre; <strong>Z-Vanish</strong> en defensa.</td></tr>
+        <tr><td><strong>Ki Blast Izq / Der</strong></td><td><kbd>LMB</kbd> / <kbd>RMB</kbd></td><td><strong>Tap</strong> = Ki Blast rápido; <strong>Mantener y soltar</strong> = Ki Blast cargado hacia la mira.</td></tr>
+        <tr><td><strong>Súper Poderes</strong></td><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></td><td><strong>Mantener</strong> carga (ver banner superior); <strong>Soltar</strong> cuando dice <strong>LISTO</strong> dispara; <kbd>Ctrl</kbd> cancela.</td></tr>
+        <tr><td><strong>Bloqueo X (Guardia)</strong></td><td><kbd>Ctrl</kbd> (mantener)</td><td>Guardia cruzada al pecho (mitiga daño consumiendo Ki).</td></tr>
+        <tr><td><strong>Desvío Izq / Der</strong></td><td><kbd>Q</kbd> / <kbd>E</kbd></td><td>Barrido rápido de brazo para desviar proyectiles y haces.</td></tr>
+        <tr><td><strong>Aguante a 2 manos</strong></td><td><kbd>Q</kbd> + <kbd>E</kbd></td><td>Sostener un Súper Haz enemigo, Forcejeo de Genkidama o escape de Guard Break.</td></tr>
+        <tr><td><strong>Carga de Ki</strong></td><td><kbd>R</kbd> (mantener)</td><td>Recarga progresiva de Ki (te deja expuesto si te atacan).</td></tr>
+        <tr><td><strong>Transformación (+ / -)</strong></td><td><kbd>Z</kbd> / <kbd>X</kbd></td><td><kbd>Z</kbd> sube de forma (Base ➔ SSJ ➔ SSJ2...); <kbd>X</kbd> baja transformación.</td></tr>
+        <tr><td><strong>Melee Rush / Zenkai K.O.</strong></td><td><kbd>F</kbd></td><td>Inicia entrada a Melee en rango; en Follow-Up con Zenkai ejecuta el <strong>Remate Meteoro K.O.</strong></td></tr>
+        <tr><td><strong>Escaneo Saiyan</strong></td><td><kbd>T</kbd></td><td>Lectura temporal de BP/KI del rival en el micro-HUD.</td></tr>
+        <tr><td><strong>Determinación / Furia</strong></td><td><kbd>H</kbd> (mantener)</td><td>Postura de concentración de Furia.</td></tr>
+        <tr><td><strong>Estabilizarse en caída</strong></td><td><strong>Agitar el mouse</strong></td><td>Mover el mouse rápido llena la barra de frenado aéreo (<em>Air-Brake</em>).</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="supers">
+    <h2>4. Súper Poderes por Personaje</h2>
+    <p>El <strong>banner superior central</strong> indica siempre qué poder estás cargando, su porcentaje, cuándo está <strong>LISTO</strong> para soltar la tecla y si está bloqueado por NP o cooldown.</p>
+    <div class="grid-3">
+      <div class="card">
+        <h4>🟠 Goku</h4>
+        <ul>
+          <li><kbd>1</kbd> <strong>Kamehameha</strong> <em>(Super Kamehameha en Zenkai)</em></li>
+          <li><kbd>2</kbd> <strong>Genkidama</strong> <em>(persistente en el cielo; se carga por tramos y se lanza desde 50% en Base)</em></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>🔵 Vegeta</h4>
+        <ul>
+          <li><kbd>1</kbd> <strong>Galick Ho</strong></li>
+          <li><kbd>2</kbd> <strong>Big Bang Attack</strong> <em>(Final Explosion en Zenkai SSJ+)</em></li>
+          <li><kbd>3</kbd> <strong>Final Flash</strong> <em>(requiere SSJ o Zenkai)</em></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>🟣 Raditz</h4>
+        <ul>
+          <li><kbd>1</kbd> <strong>Double Sunday</strong> <em>(0% NP)</em></li>
+          <li><kbd>2</kbd> <strong>Saturday Crush</strong> <em>(25% NP)</em></li>
+          <li><kbd>3</kbd> <strong>Shining Friday</strong> <em>(50% NP / Finisher Zenkai)</em></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="ataque">
+    <h2>5. Cómo Atacar</h2>
+
+    <h3>A. A Distancia</h3>
+    <ul>
+      <li><strong>Ki Blasts:</strong> taps alternos de <kbd>LMB</kbd>/<kbd>RMB</kbd> para presión rápida; mantén <kbd>≥ 0.45s</kbd> y suelta para un <strong>Ki Blast Cargado</strong>.</li>
+      <li><strong>Súper Poderes:</strong> mantén <kbd>1</kbd>, <kbd>2</kbd> o <kbd>3</kbd> hasta que el banner superior brille en dorado (<strong>LISTO</strong>), apunta con el crosshair y <strong>suelta la tecla</strong>. Pulsa <kbd>Ctrl</kbd> antes de soltar para cancelar.</li>
+    </ul>
+
+    <h3>B. Cúpula Melee (Ataque por Mira Estricta)</h3>
+    <p>Al entrar a Melee (acercándote o con <kbd>F</kbd>), apunta exactamente dentro del círculo objetivo (el crosshair se pone <span class="badge b-green">VERDE</span> al estar dentro; clic fuera = fallo). <kbd>LMB</kbd> = Brazo Izquierdo, <kbd>RMB</kbd> = Brazo Derecho:</p>
+    <table>
+      <thead>
+        <tr><th>Icono</th><th>Golpe</th><th>Control</th><th>Efecto Táctico</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge b-cyan">👊</span> / <span class="badge b-cyan">~👊</span></td>
+          <td><strong>Rápido / Jab (Nv.1)</strong></td>
+          <td>Tap rápido (<kbd>&lt; 0.40s</kbd>) <kbd>LMB</kbd> o <kbd>RMB</kbd></td>
+          <td>Veloz, <strong>inmune a Parry y Z-Vanish</strong> y devuelve más Ki.</td>
+        </tr>
+        <tr>
+          <td><span class="badge b-orange">⚡</span></td>
+          <td><strong>Cargado (Nv.2)</strong></td>
+          <td>Mantener <kbd>0.40s – 0.89s</kbd> y soltar (crosshair amarillo)</td>
+          <td><strong>Rompe bloqueos de 1 mano</strong> y genera mucho NP.</td>
+        </tr>
+        <tr>
+          <td><span class="badge b-red">🔥</span></td>
+          <td><strong>V3 Máximo (Nv.3)</strong></td>
+          <td>Mantener <kbd>≥ 0.90s</kbd> y soltar (crosshair rojo)</td>
+          <td><strong>Lanza al rival al aire al instante</strong> para abrir Secuencia Melee.</td>
+        </tr>
+        <tr>
+          <td><span class="badge b-purple">🔨</span></td>
+          <td><strong>Martillo</strong></td>
+          <td><kbd>Ctrl</kbd> + <kbd>LMB</kbd> o <kbd>RMB</kbd></td>
+          <td><strong>Rompe 1 Mano, Guardia X y Parry</strong>; lanza de inmediato (solo evitable con Z-Vanish en Verde).</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>C. Secuencia Melee (Follow-Up Bullet-Time)</h3>
+    <p>Cuando lanzas al rival al aire, elige tu continuación durante la cámara lenta:</p>
+    <table>
+      <thead>
+        <tr><th>Opción</th><th>Control</th><th>Ejecución</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>🔨 Vanish + Martillo</strong></td><td><kbd>Ctrl</kbd> + <kbd>Click</kbd></td><td>Te teletransportas arriba del rival; haz <kbd>Click</kbd> para estrellarlo al suelo y crear cráter.</td></tr>
+        <tr><td><strong>⚡ Súper Poder Rápido (2.4×)</strong></td><td>Mantener <kbd>1</kbd>–<kbd>3</kbd> y soltar</td><td>Carga a 2.4× velocidad y dispara a tu mira (cierra la cadena).</td></tr>
+        <tr><td><strong>💥 Lluvia de Ki (Renzoku)</strong></td><td><kbd>Shift</kbd> + <kbd>Click</kbd></td><td>Dispara con <kbd>LMB</kbd>/<kbd>RMB</kbd> siguiendo al rival con el mouse. Mantén <kbd>Ctrl</kbd> para lanzar la esfera final derribadora (<em>relaunch</em>).</td></tr>
+        <tr><td><strong>👊 Otro Melee (Meteor Chase)</strong></td><td><kbd>Click</kbd> solo</td><td>Vuelas hacia el rival para encadenar otra Cúpula Melee aérea.</td></tr>
+        <tr><td><strong>🔥 Remate Meteoro Zenkai (K.O.)</strong></td><td><kbd>F</kbd></td><td>Disponible en <strong>Estado Zenkai</strong> cuando el rival está estampado en cráter.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="defensa">
+    <h2>6. Cómo Defenderse Según el Ataque Enemigo</h2>
+
+    <h3>A. Semáforo del Halo en Defensa Melee (En qué color actuar)</h3>
+    <p>Cuando defiendes en Cúpula Melee, cada caja muestra el <strong>icono del golpe entrante</strong> y un <strong>halo/anillo que se encoge</strong> cambiando de color:</p>
+    <div class="halo-grid">
+      <div class="halo red">
+        <strong>🔴 Rojo / 🟣 Púrpura — ESPERA</strong>
+        <p>&gt;0.38s (o &gt;0.28s en Martillo). Todavía no presiones Z-Vanish o activarás <em>early lockout</em>.</p>
+      </div>
+      <div class="halo amber">
+        <strong>🟠 Ámbar — BLOQUEO TEMPRANO</strong>
+        <p>0.28s – 0.38s. Válido para Bloqueo 1 Mano (en 👊) o Guardia X (<kbd>Ctrl</kbd>).</p>
+      </div>
+      <div class="halo green">
+        <strong>🟢 Verde — ¡Z-VANISH!</strong>
+        <p>≤0.28s. Pulsa <kbd>Shift</kbd>+<kbd>WASD</kbd> en ⚡, 🔥 o 🔨 para cortar el ataque e invertir turno.</p>
+      </div>
+      <div class="halo gold">
+        <strong>🟡 Dorado — ¡PARRY PERFECTO!</strong>
+        <p>±0.11s al impacto. Apunta a la caja + <kbd>LMB</kbd>+<kbd>RMB</kbd> en ⚡ o 🔥 para inversión inmediata.</p>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr><th>Icono</th><th>Golpe Enemigo</th><th>Cómo defenderte y en qué color de halo</th><th>Qué evitar / se rompe</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge b-cyan">~👊</span></td>
+          <td><strong>Jab Suave</strong></td>
+          <td><strong>🟠 Ámbar / 🟢 Verde:</strong> Mira en caja + <kbd>LMB</kbd>/<kbd>RMB</kbd> (1 mano) o <kbd>Ctrl</kbd> (Guardia X, +Ki). Absorbe y te da el turno.</td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td><span class="badge b-cyan">👊</span></td>
+          <td><strong>Rápido Nv.1</strong></td>
+          <td><strong>🟠 Ámbar / 🟢 Verde:</strong> Mira en caja + <kbd>LMB</kbd>/<kbd>RMB</kbd> (1 mano) o <kbd>Ctrl</kbd> (Guardia X, +Ki).</td>
+          <td><span class="warn">Inmune a Parry, Choque y Z-Vanish.</span></td>
+        </tr>
+        <tr>
+          <td><span class="badge b-orange">⚡</span></td>
+          <td><strong>Cargado Nv.2</strong></td>
+          <td><strong>🟢 Verde:</strong> <kbd>Shift</kbd>+<kbd>WASD</kbd> (<strong>Z-Vanish</strong>, invierte turno) • <strong>🟡 Dorado:</strong> Mira + <kbd>LMB</kbd>+<kbd>RMB</kbd> (<strong>Parry Perfecto</strong>) • <strong>🟠 Ámbar:</strong> <kbd>Ctrl</kbd> (Guardia X, +Ki).</td>
+          <td><span class="warn">Bloqueo 1 Mano se rompe.</span> No pulses Z-Vanish en 🔴 Rojo.</td>
+        </tr>
+        <tr>
+          <td><span class="badge b-red">🔥</span></td>
+          <td><strong>V3 Máximo Nv.3</strong></td>
+          <td><strong>🟢 Verde:</strong> <kbd>Shift</kbd>+<kbd>WASD</kbd> (<strong>Z-Vanish</strong>, invierte turno) • <strong>🟡 Dorado:</strong> Mira + <kbd>LMB</kbd>+<kbd>RMB</kbd> (<strong>Parry Perfecto</strong>) • <strong>🟠 Ámbar:</strong> <kbd>Ctrl</kbd> (frena V3 por -10 Ki, 50% chip y 75% riesgo Guard Break).</td>
+          <td><span class="warn">Bloqueo 1 Mano se rompe.</span> No pulses Z-Vanish en 🔴 Rojo.</td>
+        </tr>
+        <tr>
+          <td><span class="badge b-purple">🔨</span></td>
+          <td><strong>Martillo</strong></td>
+          <td><strong>🟢 Verde:</strong> <strong>¡SOLO <kbd>Shift</kbd>+<kbd>WASD</kbd> (Z-Vanish)!</strong> Corta el golpe e invierte el turno.</td>
+          <td><span class="warn">1 Mano, Guardia X, Parry y Choque SE ROMPEN.</span> Espera en 🟣 Púrpura y pulsa en 🟢 Verde.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3>B. Defensa contra Proyectiles, Súper Poderes y Follow-Up</h3>
+    <table>
+      <thead>
+        <tr><th>Ataque Enemigo</th><th>Respuesta Óptima</th><th>Alternativa Segura</th><th>Qué evitar</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>Ki Blast Rápido</strong></td><td><kbd>Q</kbd> o <kbd>E</kbd> (desvío físico)</td><td><kbd>WASD</kbd> (paso lateral) o <kbd>Ctrl</kbd> (Bloqueo X)</td><td>Quedarte cargando Ki (<kbd>R</kbd>).</td></tr>
+        <tr><td><strong>Ki Blast Cargado</strong></td><td><kbd>Q</kbd> o <kbd>E</kbd> al llegar (devolución/desvío)</td><td><kbd>Shift</kbd>+<kbd>WASD</kbd> (Shunkan) o <kbd>Ctrl</kbd></td><td>Bloquear sin Ki.</td></tr>
+        <tr><td><strong>Súper Haz</strong> <em>(Kamehameha, Galick Ho, Final Flash, Double Sunday, Shining Friday)</em></td><td><kbd>Shift</kbd>+<kbd>WASD</kbd> (<strong>Z-Vanish</strong>) o mantén tu Súper (<kbd>1</kbd>–<kbd>3</kbd>) y suelta para <strong>Choque de Poderes</strong></td><td><kbd>Q</kbd>/<kbd>E</kbd> (desvío si tu NP alcanza) o <kbd>Q</kbd>+<kbd>E</kbd> (aguante a 2 manos)</td><td>Moverte con <kbd>WASD</kbd> sin <kbd>Shift</kbd>.</td></tr>
+        <tr><td><strong>Esfera Súper</strong> <em>(Big Bang, Saturday Crush)</em></td><td><kbd>Shift</kbd>+<kbd>WASD</kbd> (<strong>Z-Vanish</strong>)</td><td><kbd>Q</kbd> o <kbd>E</kbd> (desvío si tu NP alcanza)</td><td>Intentar Choque de Haces.</td></tr>
+        <tr><td><strong>Genkidama</strong></td><td><kbd>Shift</kbd>+<kbd>WASD</kbd> (<strong>Z-Vanish</strong>) o <kbd>Q</kbd>+<kbd>E</kbd> (<strong>Forcejeo de Empuje</strong> si tienes NP ≥ 90% o Zenkai)</td><td>—</td><td><span class="warn">No se puede desviar con 1 manotazo Q/E.</span></td></tr>
+        <tr><td><strong>Te lanzaron al aire (caída)</strong></td><td><strong>Mueve el mouse rápido</strong> de lado a lado para completar la estabilización (<em>Air-Brake</em>)</td><td>—</td><td>Quedarte quieto y estrellarte en cráter.</td></tr>
+        <tr><td><strong>Follow-Up: 🔨 Martillo enemigo</strong></td><td><strong>🟢 Verde:</strong> <kbd>Shift</kbd>+<kbd>WASD</kbd> <em>(invierte Defensa ➔ Ataque y abre Cúpula Melee ofensiva)</em></td><td><kbd>Ctrl</kbd> (Guardia X)</td><td>Pulsar antes de 🟢 Verde.</td></tr>
+        <tr><td><strong>Follow-Up: Lluvia de Ki enemiga</strong></td><td><kbd>Q</kbd>/<kbd>E</kbd> para desviar esferas <em>(Devolución Perfecta en esfera cargada relanza al atacante)</em> o <kbd>Shift</kbd>+<kbd>WASD</kbd> en 🟢 Verde</td><td><kbd>Ctrl</kbd> (Guardia X)</td><td>Recibir la esfera cargada final sin cubrirte.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="eventos">
+    <h2>7. Choque de Poderes y Eventos Especiales (Lore Melee)</h2>
+    <div class="callout">
+      <strong>⚡ Choque de Poderes (Beam Clash):</strong> Mantén <kbd>LMB</kbd>+<kbd>RMB</kbd> (o <kbd>Q</kbd>+<kbd>E</kbd>) para sostener la postura del haz y pulsa/mantén <kbd>Espacio</kbd> para empujar hasta llevar la barra al extremo del rival.
+    </div>
+    <ul style="margin-top: 14px;">
+      <li><strong>Choque de Puños (<code>FIST_FLURRY_CLASH</code>):</strong> haz clic alterno rapidísimo con <kbd>LMB</kbd> / <kbd>RMB</kbd> (o <kbd>F</kbd>) para ganar el intercambio.</li>
+      <li><strong>Guardia Agrietada (<code>GUARD_PRESSURE_BREAK</code>):</strong> mantén <kbd>Q</kbd>+<kbd>E</kbd> (abrir brazos) o <kbd>Shift</kbd>+<kbd>WASD</kbd> (escape Z-Vanish).</li>
+      <li><strong>Meteor Smash:</strong> mantén <kbd>Ctrl</kbd> (Guardia X) y apunta con el mouse.</li>
+      <li><strong>Guerra de Z-Vanish (<code>Z_VANISH_WAR</code>):</strong> pulsa <kbd>Shift</kbd>+<kbd>WASD</kbd> exactamente en el halo 🟢 Verde.</li>
+      <li><strong>Onda Explosiva (<code>EXPLOSIVE_WAVE</code>):</strong> pulsa <kbd>H</kbd> o <kbd>Q</kbd>+<kbd>E</kbd>.</li>
+    </ul>
+  </section>
+
+  <footer>
+    DBZ: D-Chain — Versión PC Free-Aim (Teclado y Mouse) • Ejecuta <code>Jugar_PC.bat</code> para jugar.
+  </footer>
+</div>
+</body>
+</html>

@@ -953,11 +953,13 @@ func start_attack_phase(p_attacker: Node3D, p_defender: Node3D, p_duration: floa
 		_begin_phase_transition("start_defense", 0.55, "🛡️ ¡TURNO DE DEFENSA! (%d GOLPES)" % hits.size(), Color(0.25, 0.88, 1.0))
 	else:
 		_apply_role_dome_tint(true)
-		_update_sequential_target_highlights()
 		_refresh_header_hud()
 		if attacker and bool(attacker.get("is_player")):
-			attack_intro_pause_timer = 0.45
-			_show_center_turn_prompt("¡TE TOCA ATACAR!", "GOLPEA LOS CIRCULOS (%d GOLPES)" % max_allowed_hits, Color(1.0, 0.72, 0.18), 0.85, 2)
+			_hide_all_target_zones_for_prompt()
+			attack_intro_pause_timer = CombatPracticeConfig.scale_intro_pause(0.75)
+			_show_center_turn_prompt("PREPÁRATE PARA ATACAR", "CONECTA TUS GOLPES (%d GOLPES)" % max_allowed_hits, Color(1.0, 0.72, 0.18), maxf(attack_intro_pause_timer + 0.25, 1.05), 2)
+		else:
+			_update_sequential_target_highlights()
 
 
 
@@ -1292,12 +1294,13 @@ func _begin_phase_transition(mode: String, wait_sec: float, msg: String, col: Co
 	transition_on_complete_mode = mode
 	var ai_defending: bool = (mode == "start_defense") and defender != null and is_instance_valid(defender) and not bool(defender.get("is_player"))
 	var player_defending: bool = (mode == "start_defense") and defender != null and is_instance_valid(defender) and bool(defender.get("is_player"))
-	var min_wait: float = 0.16 if ai_defending else (0.55 if player_defending else 0.45)
+	var min_wait: float = 0.16 if ai_defending else (0.75 if player_defending else 0.65)
 	var actual_wait: float = minf(wait_sec, 0.18) if ai_defending else wait_sec
-	# Pausa mínima de 0.45s-0.55s para jugador (legibilidad) y 0.16s-0.18s cuando defiende la IA (agilidad)
-	transition_timer = maxf(actual_wait, min_wait) if mode in ["start_defense", "restart_attacker", "continue_offense"] else wait_sec
+	var raw_wait: float = maxf(actual_wait, min_wait) if mode in ["start_defense", "restart_attacker", "continue_offense", "start_simultaneous"] else wait_sec
+	transition_timer = raw_wait if ai_defending else CombatPracticeConfig.scale_intro_pause(raw_wait)
 	_reset_all_timing_rings()
 	_hide_all_charge_spheres()
+	_hide_all_target_zones_for_prompt()
 	var player_will_attack: bool = false
 	if mode == "start_defense":
 		player_will_attack = attacker != null and bool(attacker.get("is_player"))
@@ -1318,24 +1321,25 @@ func _begin_phase_transition(mode: String, wait_sec: float, msg: String, col: Co
 		_pulse_defender_both_hands(110.0, 0.50, 0.07)
 	_set_header(msg, col)
 
+	var prompt_dur: float = maxf(transition_timer + 0.15, 0.85)
 	match mode:
 		"start_defense":
 			if player_will_attack:
-				_show_center_turn_prompt("¡ATAQUE EN CAMINO!", "EJECUTANDO TU COMBO", Color(1.0, 0.58, 0.18), 0.50, 2)
+				_show_center_turn_prompt("EJECUTANDO TU COMBO", "RESOLVIENDO %d GOLPES" % hits.size(), Color(1.0, 0.58, 0.18), 0.50, 2)
 			else:
-				_show_center_turn_prompt("¡TE TOCA DEFENDER!", "BLOQUEA O DESVIA (%d GOLPES)" % hits.size(), Color(0.22, 0.92, 1.0), 0.85, 2)
+				_show_center_turn_prompt("PREPÁRATE PARA DEFENDER", "CUADRADOS ENTRANTES (%d GOLPES)" % hits.size(), Color(0.22, 0.92, 1.0), prompt_dur, 2)
 		"restart_attacker":
 			if player_will_attack:
-				_show_center_turn_prompt("¡TE TOCA ATACAR!", "CONTRAATAQUE — CAMBIO DE TURNO", Color(0.30, 1.0, 0.55), 0.85, 2)
+				_show_center_turn_prompt("PREPÁRATE PARA ATACAR", "CONTRAATAQUE — CAMBIO DE TURNO", Color(0.30, 1.0, 0.55), prompt_dur, 2)
 			else:
-				_show_center_turn_prompt("¡TE TOCA DEFENDER!", "EL RIVAL CONTRAATACA", Color(0.25, 0.88, 1.0), 0.85, 2)
+				_show_center_turn_prompt("PREPÁRATE PARA DEFENDER", "EL RIVAL CONTRAATACA", Color(0.25, 0.88, 1.0), prompt_dur, 2)
 		"continue_offense":
 			if player_will_attack:
-				_show_center_turn_prompt("¡SIGUES ATACANDO!", "MANTEN LA PRESION", Color(1.0, 0.78, 0.22), 0.80, 2)
+				_show_center_turn_prompt("PREPÁRATE PARA ATACAR", "SIGUES ATACANDO — NUEVA RONDA", Color(1.0, 0.78, 0.22), prompt_dur, 2)
 			else:
-				_show_center_turn_prompt("¡SIGUE DEFENDIENDO!", "OTRA RAFAGA ENTRANTE", Color(0.25, 0.88, 1.0), 0.80, 2)
+				_show_center_turn_prompt("PREPÁRATE PARA DEFENDER", "OTRA RÁFAGA ENTRANTE", Color(0.25, 0.88, 1.0), prompt_dur, 2)
 		"start_simultaneous":
-			_show_center_turn_prompt("¡INTERCAMBIO SIMULTANEO!", "ATACA Y BLOQUEA A LA VEZ", Color(1.0, 0.90, 0.20), 0.85, 3)
+			_show_center_turn_prompt("INICIA INTERCAMBIO SIMULTÁNEO", "ESFERAS: ATACA · CUADRADOS: BLOQUEA", Color(1.0, 0.90, 0.20), prompt_dur, 3)
 
 
 func _process_phase_transition(delta: float) -> void:
@@ -1364,6 +1368,25 @@ func _reset_all_timing_rings() -> void:
 		var r: Variant = zone.get("timing_ring")
 		if r is MeshInstance3D and is_instance_valid(r):
 			(r as MeshInstance3D).visible = false
+
+
+func _hide_all_target_zones_for_prompt() -> void:
+	for zone in target_zones:
+		var z_node: Node3D = zone.get("node") as Node3D
+		if z_node and is_instance_valid(z_node):
+			z_node.visible = false
+		var box_m: MeshInstance3D = zone.get("box_mesh") as MeshInstance3D
+		if box_m and is_instance_valid(box_m):
+			box_m.visible = false
+		var circ_m: MeshInstance3D = zone.get("circle_mesh") as MeshInstance3D
+		if circ_m and is_instance_valid(circ_m):
+			circ_m.visible = false
+		var ring_m: MeshInstance3D = zone.get("circle_ring") as MeshInstance3D
+		if ring_m and is_instance_valid(ring_m):
+			ring_m.visible = false
+		var step_lbl: Label3D = zone.get("step_label") as Label3D
+		if step_lbl and is_instance_valid(step_lbl):
+			step_lbl.visible = false
 
 
 func _tint_zone_shapes(zone: Dictionary, albedo_col: Color, em_col: Color, em_energy: float, inner_col: Color) -> void:
@@ -1544,13 +1567,14 @@ func _process_attack_recording(delta: float) -> void:
 		attack_intro_pause_timer = maxf(attack_intro_pause_timer - real_dt_ap, 0.0)
 		_refresh_header_hud(false)
 		if attack_intro_pause_timer <= 0.0:
+			_update_sequential_target_highlights()
 			_pulse_player_both_hands(140.0, 0.45, 0.05)
 		return
 	var is_charging_hammer: bool = _process_hammer_charge(delta)
 	_update_fist_states(delta, is_charging_hammer)
 
 	var effective_delta: float = delta * 0.20 if is_charging_hammer else delta
-	time_left -= effective_delta
+	time_left -= CombatPracticeConfig.scale_combat_dt(effective_delta)
 
 	for zone in target_zones:
 		if zone.get("cooldown", 0.0) > 0.0:
@@ -1569,7 +1593,7 @@ func _process_attack_recording(delta: float) -> void:
 		if hits.is_empty():
 			finish_without_hits()
 		else:
-			start_defense_phase()
+			_begin_phase_transition("start_defense", 0.45, "⏩ ¡ATAQUE CONFIRMADO (%d/%d)!" % [hits.size(), max_allowed_hits], Color(0.35, 0.96, 1.0))
 
 
 func _refresh_attack_counter_label(_rem_hits: int) -> void:
@@ -1671,6 +1695,7 @@ func start_defense_phase() -> void:
 		return
 
 	phase = DomePhase.DEFENSE_RHYTHM
+	_apply_zone_role_shapes(false)
 	_refresh_attack_counter_label(0)
 	pip_results.clear()
 	defense_timer = 0.0
@@ -1790,7 +1815,7 @@ func _read_defender_stick_state() -> Dictionary:
 
 func _process_defense_rhythm(delta: float) -> void:
 	var real_dt_def: float = maxf(delta / maxf(Engine.time_scale, 0.01), 0.001)
-	defense_timer += real_dt_def
+	defense_timer += CombatPracticeConfig.scale_combat_dt(real_dt_def)
 	_update_dome_transform_for_defender()
 	_update_defender_velocities(delta)
 	_update_defender_input_buffers(delta)
@@ -2129,9 +2154,14 @@ func _resolve_perfect_parry(note: Dictionary, zone: Dictionary) -> void:
 	for h in hits:
 		h["resolved"] = true
 
-	# GDD Canon: Parry Perfecto en estado Furia desata Comeback Zenkai en el defensor (antes del swap)
-	if def_was_furia_pp and defender and is_instance_valid(defender) and not bool(defender.get("is_in_zenkai_state")) and defender.has_method("trigger_comeback_zenkai"):
-		defender.trigger_comeback_zenkai()
+	# Parry Perfecto en Furia otorga Impulso de Furia (Super Meter 100% + 15 Ki), sin regalar Zenkai directo
+	if def_was_furia_pp and defender and is_instance_valid(defender):
+		if defender.get("super_meter") != null:
+			defender.set("super_meter", 100.0)
+		if defender.has_method("recharge_ki"):
+			defender.recharge_ki(15.0)
+		if defender.has_method("_log_combat_event"):
+			defender._log_combat_event("🔥 ¡IMPULSO DE FURIA POR PARRY! Super Meter 100%% (+15 Ki)", "warning")
 
 	if _check_ki_break_after_note():
 		return
@@ -2838,6 +2868,9 @@ static func choose_ai_melee_defense(
 
 
 func _resolve_ai_defense(note: Dictionary, zone: Dictionary, t_diff: float = 0.0) -> void:
+	if CombatPracticeConfig.is_dummy_opponent():
+		_resolve_unblocked_hit(note, zone)
+		return
 	var is_hammer: bool = bool(note.get("is_hammer", false))
 	var is_v3: bool = bool(note.get("is_charged_v3", false))
 	var is_charged: bool = bool(note.get("is_charged", false))
@@ -3297,7 +3330,7 @@ func evaluate_round_outcome() -> void:
 			_pulse_defender_both_hands(130.0, 0.50, 0.10)
 
 	# Regla #1 (Jabs sin intención / golpes normales sin Cargado ni Sónico): el defensor absorbe y toma el turno ofensivo
-	if should_jab_lack_intent_turnover(clean_hits, clean_soft_hits, clean_charged_hits, clean_sonic_hits):
+	if not CombatPracticeConfig.is_dummy_opponent() and should_jab_lack_intent_turnover(clean_hits, clean_soft_hits, clean_charged_hits, clean_sonic_hits):
 		pending_attack_penalty = 0
 		_begin_phase_transition(
 			"restart_attacker",
@@ -3336,7 +3369,7 @@ func evaluate_round_outcome() -> void:
 
 	# Secuencia Anime: Intercambio Simultáneo impredecible tras 1+ rondas con BP parejo (45%) o >=2 rondas (55%)
 	_rounds_completed_in_dome += 1
-	if not _sim_used_this_dome and _sim_exchange_cooldown_melees <= 0 and attacker and defender and is_instance_valid(attacker) and is_instance_valid(defender):
+	if not CombatPracticeConfig.is_dummy_opponent() and not _sim_used_this_dome and _sim_exchange_cooldown_melees <= 0 and attacker and defender and is_instance_valid(attacker) and is_instance_valid(defender):
 		var a_ki_s: float = float(attacker.get("current_ki")) if attacker.get("current_ki") != null else 0.0
 		var d_ki_s: float = float(defender.get("current_ki")) if defender.get("current_ki") != null else 0.0
 		if a_ki_s >= 18.0 and d_ki_s >= 18.0:
@@ -3352,7 +3385,8 @@ func evaluate_round_outcome() -> void:
 				return
 
 	var dec: Dictionary = compute_round_outcome_decision(scores, clash_penalty_hits, max_allowed_hits)
-	if bool(dec.get("turnover", false)):
+	var allow_turnover: bool = bool(dec.get("turnover", false)) and not (CombatPracticeConfig.is_dummy_opponent() and defender and not bool(defender.get("is_player")))
+	if allow_turnover:
 		pending_attack_penalty = 0
 		var pct: int = int(roundf((float(dec.get("defense_score_sum", defense_score_sum)) / float(maxi(n_hits_chk, 1))) * 100.0))
 		_begin_phase_transition(
@@ -3621,8 +3655,9 @@ func _process_simultaneous_exchange(delta: float) -> void:
 		evaluate_round_outcome()
 		return
 
-	_sim_duration -= delta
-	_sim_spawn_timer -= delta
+	var sim_dt: float = CombatPracticeConfig.scale_combat_dt(delta)
+	_sim_duration -= sim_dt
+	_sim_spawn_timer -= sim_dt
 	_update_dome_transform()
 
 	var p_orig: XROrigin3D = p_node.get_parent() as XROrigin3D
@@ -3861,9 +3896,14 @@ func _process_simultaneous_exchange(delta: float) -> void:
 						_sim_last_impact_zone = zid
 						_morph_zone_to_outcome_icon(z_dict, "parry_perfect", 0.55)
 						_spawn_impact_popup(z_pos, "✨ ¡PARRY DECISIVO!", Color(1.0, 0.94, 0.22))
-						# GDD Canon: Parry Perfecto en Furia dispara Zenkai Comeback
-						if bool(p_node.get("is_in_furia")) and not bool(p_node.get("is_in_zenkai_state")) and p_node.has_method("trigger_comeback_zenkai"):
-							p_node.trigger_comeback_zenkai()
+						# Parry Decisivo en Furia otorga Impulso de Furia (Super Meter 100% + 15 Ki), sin regalar Zenkai directo
+						if bool(p_node.get("is_in_furia")):
+							if p_node.get("super_meter") != null:
+								p_node.set("super_meter", 100.0)
+							if p_node.has_method("recharge_ki"):
+								p_node.recharge_ki(15.0)
+							if p_node.has_method("_log_combat_event"):
+								p_node._log_combat_event("🔥 ¡IMPULSO DE FURIA POR PARRY! Super Meter 100%% (+15 Ki)", "warning")
 						_finish_simultaneous_exchange(p_node, ai_node, true, true)
 						return
 					elif s_act == "CLASH":
@@ -5215,14 +5255,18 @@ func perform_z_blink_relocation(target_pos: Vector3 = Vector3.INF) -> void:
 func _update_dome_transform() -> void:
 	var cam: Camera3D = _get_player_camera()
 	if cam and is_instance_valid(cam):
-		# Anclar los círculos/cuadrados al eje fijo del duelo (_duel_axis), NO a la rotación de la cabeza
+		var is_pc_manual: bool = DesktopXRSimulator.is_manual_free_aim_active()
 		var duel_dir: Vector3 = _duel_axis
 		duel_dir.y = 0.0
 		duel_dir = duel_dir.normalized() if duel_dir.length_squared() > 0.001 else Vector3.FORWARD
-		var chest_y: float = cam.global_position.y - 0.16
-		global_position = Vector3(cam.global_position.x, chest_y, cam.global_position.z) + duel_dir * 0.44
+		var y_drop: float = 0.04 if is_pc_manual else 0.16
+		var fwd_dist: float = 0.64 if is_pc_manual else 0.44
+		var chest_y: float = cam.global_position.y - y_drop
+		global_position = Vector3(cam.global_position.x, chest_y, cam.global_position.z) + duel_dir * fwd_dist
 		rotation.y = atan2(-duel_dir.x, -duel_dir.z)
 		rotation.x = 0.0
+		if melee_boxes_anchor and is_instance_valid(melee_boxes_anchor):
+			melee_boxes_anchor.scale = Vector3.ONE * (0.90 if is_pc_manual else 1.0)
 		return
 
 	var atk_chest: Vector3 = _get_fighter_chest_pos(attacker) if (attacker and is_instance_valid(attacker)) else global_position
@@ -5248,6 +5292,8 @@ func _update_dome_transform_for_defender() -> void:
 
 func _check_controller_punches() -> void:
 	if not attacker or not is_instance_valid(attacker):
+		return
+	if bool(attacker.get("is_player")) and DesktopXRSimulator.is_manual_free_aim_active():
 		return
 	if current_attack_step >= max_allowed_hits or attack_step_cooldown > 0.0:
 		return
@@ -5491,8 +5537,8 @@ func get_desktop_melee_context() -> Dictionary:
 	}
 
 
-## Desktop PC: registra golpe en zona sin tracking VR (jab / charged / hammer).
-func inject_desktop_zone_strike(zone_id: int, tier: StringName) -> bool:
+## Desktop PC: registra golpe en zona sin tracking VR (jab / charged / v3 / hammer).
+func inject_desktop_zone_strike(zone_id: int, tier: StringName, hand_override: int = -1) -> bool:
 	if phase != DomePhase.ATTACK_RECORDING:
 		return false
 	if not attacker or not is_instance_valid(attacker) or not bool(attacker.get("is_player")):
@@ -5514,7 +5560,7 @@ func inject_desktop_zone_strike(zone_id: int, tier: StringName) -> bool:
 	if float(zone.get("cooldown", 0.0)) > 0.0:
 		return false
 
-	var hand_idx: int = 0 if (z_id == 2 or z_id == 4) else 1
+	var hand_idx: int = hand_override if (hand_override == 0 or hand_override == 1) else (0 if (z_id == 2 or z_id == 4) else 1)
 	var ctrl: XRController3D = _get_controller("LeftHand" if hand_idx == 0 else "RightHand")
 	if not ctrl:
 		return false
@@ -5530,7 +5576,9 @@ func inject_desktop_zone_strike(zone_id: int, tier: StringName) -> bool:
 	var punch_fwd: Vector3 = -global_transform.basis.z if is_inside_tree() else Vector3.FORWARD
 	var syn_vel: Vector3 = punch_fwd * (4.0 if is_v3_tier else (3.4 if is_chg_tier else 2.6)) + Vector3.UP * (0.35 if (is_v3_tier and z_id == 0) else 0.15)
 	var stroke: float = 0.40 if is_v3_tier else (0.34 if is_chg_tier else 0.28)
+	attack_step_cooldown = 0.14
 	_register_hit(zone, ctrl, "LeftHand" if hand_idx == 0 else "RightHand", hand_idx, syn_vel, syn_vel.length(), stroke)
+	hand_must_retract[hand_idx] = true
 	CombatActionBus.emit_action(CombatActionBus.PUNCH, {"zone_id": z_id, "tier": String(tier), "desktop": true})
 	return true
 

@@ -10,6 +10,7 @@ uniform float beam_frequency : hint_range(1.0, 50.0) = 6.0;
 uniform float core_intensity : hint_range(1.0, 10.0) = 4.2;
 uniform float edge_falloff : hint_range(0.1, 5.0) = 1.5;
 uniform float noise_scale : hint_range(1.0, 20.0) = 4.0;
+uniform float near_camera_fade : hint_range(0.0, 1.0) = 0.0;
 
 void vertex() {
 	float t = TIME * 38.0;
@@ -33,6 +34,7 @@ void fragment() {
 	vec3 sheath_plasma = beam_color.rgb * (2.4 + rim_factor * 2.2) * (1.0 - core_factor * 0.40);
 	vec3 electric_burst = mix(beam_color.rgb, core_color.rgb, 0.45) * lightning_streaks * 3.0;
 
-	ALBEDO = (white_core + sheath_plasma + electric_burst) * flicker;
-	ALPHA = clamp((0.88 + core_factor * 0.25 + lightning_streaks * 0.25) * flicker, 0.0, 1.0) * beam_color.a;
+	float cam_fade = mix(1.0, smoothstep(0.28, 1.15, length(VERTEX)), near_camera_fade);
+	ALBEDO = (white_core + sheath_plasma + electric_burst) * flicker * cam_fade;
+	ALPHA = clamp((0.88 + core_factor * 0.25 + lightning_streaks * 0.25) * flicker, 0.0, 1.0) * beam_color.a * cam_fade;
 }
