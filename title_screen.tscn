@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/ui/TitleScreenController.gd" id="1_title"]
 [ext_resource type="Script" path="res://xr_setup.gd" id="2_xrsetup"]
@@ -6,48 +6,82 @@
 [ext_resource type="Resource" path="res://resources/goku_zenkai.tres" id="4_goku"]
 [ext_resource type="Script" path="res://scripts/GesturePhaseTree.gd" id="5_gss"]
 
-[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_title"]
-sky_top_color = Color(0.03, 0.06, 0.16, 1)
-sky_horizon_color = Color(0.14, 0.24, 0.42, 1)
-ground_bottom_color = Color(0.02, 0.03, 0.07, 1)
-ground_horizon_color = Color(0.10, 0.16, 0.28, 1)
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_htc"]
+sky_top_color = Color(0.95, 0.97, 1.0, 1)
+sky_horizon_color = Color(0.99, 0.995, 1.0, 1)
+sky_curve = 0.25
+ground_bottom_color = Color(0.93, 0.95, 0.98, 1)
+ground_horizon_color = Color(0.99, 0.995, 1.0, 1)
+ground_curve = 0.25
 
-[sub_resource type="Sky" id="Sky_title"]
-sky_material = SubResource("ProceduralSkyMaterial_title")
+[sub_resource type="Sky" id="Sky_htc"]
+sky_material = SubResource("ProceduralSkyMaterial_htc")
 
-[sub_resource type="Environment" id="Environment_title"]
+[sub_resource type="Environment" id="Environment_htc"]
 background_mode = 2
-sky = SubResource("Sky_title")
+sky = SubResource("Sky_htc")
 ambient_light_source = 2
-ambient_light_color = Color(0.55, 0.65, 0.85, 1)
-ambient_light_energy = 0.75
+ambient_light_color = Color(0.97, 0.98, 1.0, 1)
+ambient_light_energy = 1.05
 tonemap_mode = 2
+fog_enabled = true
+fog_mode = 1
+fog_light_color = Color(0.985, 0.99, 1.0, 1)
+fog_light_energy = 1.0
+fog_density = 1.0
+fog_depth_begin = 14.0
+fog_depth_end = 52.0
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
-albedo_color = Color(0.06, 0.10, 0.16, 1)
-metallic = 0.25
-roughness = 0.55
+[sub_resource type="Shader" id="Shader_htc_floor"]
+code = "
+shader_type spatial;
+render_mode blend_mix, depth_draw_opaque, cull_back, diffuse_burley, specular_schlick_ggx;
 
-[sub_resource type="CylinderMesh" id="CylinderMesh_floor"]
-top_radius = 5.5
-bottom_radius = 6.0
+uniform vec3 base_white : source_color = vec3(0.965, 0.975, 0.99);
+uniform vec3 grout_color : source_color = vec3(0.84, 0.87, 0.92);
+uniform float tile_size = 3.2;
+
+varying vec3 v_world_pos;
+
+void vertex() {
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec2 p = v_world_pos.xz / tile_size;
+	vec2 f = abs(fract(p - 0.5) - 0.5) / max(fwidth(p), vec2(0.002));
+	float line = 1.0 - clamp(min(f.x, f.y), 0.0, 1.0);
+	float dist_fade = 1.0 - smoothstep(10.0, 38.0, length(v_world_pos.xz));
+	ALBEDO = mix(base_white, grout_color, line * 0.45 * dist_fade);
+	ROUGHNESS = 0.78;
+	SPECULAR = 0.18;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_htc_floor"]
+shader = SubResource("Shader_htc_floor")
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_htc_floor"]
+top_radius = 120.0
+bottom_radius = 120.0
 height = 0.2
+radial_segments = 48
 
 [node name="TitleScreen" type="Node3D"]
 script = ExtResource("1_title")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
-environment = SubResource("Environment_title")
+environment = SubResource("Environment_htc")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
-transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 6, 4)
-light_color = Color(1, 0.96, 0.90, 1)
-light_energy = 1.2
+transform = Transform3D(0.866025, -0.353553, 0.353553, 0, 0.707107, 0.707107, -0.5, -0.612372, 0.612372, 0, 8, 4)
+light_color = Color(1, 0.99, 0.98, 1)
+light_energy = 0.95
 
-[node name="TitlePlatform" type="MeshInstance3D" parent="."]
+[node name="HyperbolicTimeChamberFloor" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.1, 0)
-material_override = SubResource("StandardMaterial3D_floor")
-mesh = SubResource("CylinderMesh_floor")
+material_override = SubResource("ShaderMaterial_htc_floor")
+mesh = SubResource("CylinderMesh_htc_floor")
 
 [node name="Player_XROrigin3D" type="XROrigin3D" parent="."]
 script = ExtResource("2_xrsetup")

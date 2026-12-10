@@ -360,9 +360,9 @@ func _build_header_panel() -> void:
 	_header_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var ss := LabelSettings.new()
 	ss.font_size = 32
-	ss.font_color = Color(0.35, 0.98, 0.90, 1.0)
-	ss.outline_size = 6
-	ss.outline_color = Color(0.01, 0.03, 0.05, 0.95)
+	ss.font_color = Color(0.10, 0.72, 0.92, 1.0)
+	ss.outline_size = 9
+	ss.outline_color = Color(0.01, 0.03, 0.06, 0.98)
 	_header_sub.label_settings = ss
 	vbox.add_child(_header_sub)
 
