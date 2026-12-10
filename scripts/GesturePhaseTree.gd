@@ -862,10 +862,10 @@ func _match_gesture(left_state: Dictionary, right_state: Dictionary, torso_trans
 			var to_one_side = abs(avg_x) > 0.05
 			if dist < 0.28 and near_shoulder and close_to_body and to_one_side and stable:
 				var player = _get_player_instance()
-				if player and player.character_data and player.character_data.character_name == "Vegeta":
+				if _player_has_gesture_trigger(player, "galick_ho"):
 					return "GALICK_HO_CHARGE"
 
-	# I. Final Flash - Preparar (Brazos abiertos en cruz a los lados)
+	# I. Final Flash / Double Sunday - Preparar (Brazos abiertos en cruz a los lados)
 	if not is_charging_final_flash and not is_charging_galick_ho and not is_charging_big_bang:
 		if left_state.valid and right_state.valid:
 			var wide_open = hands_dist > 0.62
@@ -874,13 +874,13 @@ func _match_gesture(left_state: Dictionary, right_state: Dictionary, torso_trans
 			var stable = left_state.speed_val < 2.2 and right_state.speed_val < 2.2
 			if wide_open and chest_level and opposite_sides and stable:
 				var player = _get_player_instance()
-				if player and player.character_data and player.character_data.character_name == "Vegeta":
+				if _player_has_gesture_trigger(player, "final_flash"):
 					return "FINAL_FLASH_CHARGE"
 
-	# J. Big Bang Attack - Preparar (Un solo brazo extendido al frente con palma hacia adelante, solo en Hand Tracking puro)
+	# J. Big Bang Attack / Saturday Crush - Preparar (Un solo brazo extendido al frente con palma hacia adelante, solo en Hand Tracking puro)
 	if not is_controller_override and not is_charging_big_bang and not is_charging_galick_ho and not is_charging_final_flash:
 		var player = _get_player_instance()
-		if player and player.character_data and player.character_data.character_name == "Vegeta":
+		if _player_has_gesture_trigger(player, "big_bang"):
 			if right_state.valid and right_state.depth == "FAR" and right_state.height in ["CHEST", "HEAD"]:
 				var r_open = right_state.shape != "CLOSED"
 				var r_stable = right_state.speed_val < 1.5
@@ -1283,32 +1283,7 @@ func _trigger_action(action_name: String) -> void:
 		
 	elif action_name in ["kamehameha", "genkidama", "galick_ho", "final_flash", "big_bang"]:
 		if player and is_instance_valid(player):
-			var power: Resource = null
-			for p in player.character_data.powers:
-				if p.gesture_trigger == action_name:
-					power = p
-					break
-					
-			# Mapeo inteligente si el usuario hace el gesto característico con otro personaje:
-			# Vegeta haciendo gesto de beam -> Galick Ho; Goku -> Kamehameha
-			if not power:
-				for p in player.character_data.powers:
-					if action_name in ["kamehameha", "galick_ho"] and p.gesture_trigger in ["galick_ho", "kamehameha"]:
-						power = p
-						break
-					elif action_name in ["genkidama", "final_flash"] and p.gesture_trigger in ["final_flash", "genkidama"]:
-						power = p
-						break
-					elif action_name == "big_bang" and p.gesture_trigger in ["big_bang", "galick_ho"]:
-						power = p
-						break
-					
-			# Promoción Zenkai solo para Kamehameha -> Super Kamehameha (conservar la técnica real elegida para el resto)
-			if player.is_in_zenkai_state and action_name == "kamehameha":
-				for p in player.character_data.powers:
-					if p and p.power_name == "Super Kamehameha":
-						power = p
-						break
+			var power: Resource = resolve_power_for_action(player, action_name)
 
 			var was_consumed_by_hybrid: bool = _ki_already_consumed_by_hybrid
 			_ki_already_consumed_by_hybrid = false
@@ -1355,6 +1330,66 @@ func _trigger_action(action_name: String) -> void:
 		else:
 			_reset_to_idle()
 
+func resolve_power_for_action(p_player: Node3D, action_name: String) -> Resource:
+	if not p_player or not is_instance_valid(p_player) or not p_player.get("character_data"):
+		return null
+	var cdata: Resource = p_player.get("character_data")
+	var powers_arr: Array = cdata.get("powers") if cdata.get("powers") != null else []
+	if powers_arr.is_empty():
+		return null
+
+	var in_zenkai: bool = bool(p_player.get("is_in_zenkai_state")) or bool(p_player.get("is_comeback_zenkai"))
+	var cur_trans: Resource = p_player.get("current_transformation")
+	var cur_form: String = String(cur_trans.get("form_name")) if (cur_trans and cur_trans.get("form_name") != null) else ""
+	var cur_t_idx: int = int(p_player.get("current_transformation_index")) if p_player.get("current_transformation_index") != null else -1
+
+	# 1. En Estado Zenkai, priorizar el Finisher (is_finisher == true) cuyo gesto coincida y sea válido en la forma actual
+	if in_zenkai:
+		for p in powers_arr:
+			if not p or String(p.get("gesture_trigger")) != action_name or not bool(p.get("is_finisher")):
+				continue
+			var forb: Array = p.get("forbidden_transformations") if p.get("forbidden_transformations") != null else []
+			if cur_form != "" and forb.has(cur_form):
+				continue
+			var req_form: String = String(p.get("unlock_requirement_transformation")) if p.get("unlock_requirement_transformation") != null else ""
+			if req_form != "":
+				var has_req: bool = (p_player.has_method("is_transformation_unlocked") and bool(p_player.is_transformation_unlocked(req_form))) or (cur_t_idx >= 0 and (req_form == "SSJ" or req_form == cur_form))
+				if not has_req:
+					continue
+			return p
+
+	# 2. Fuera de Zenkai (o sin Finisher aplicable): elegir poder que coincida en gesto y sea usable en la forma actual
+	var fallback_match: Resource = null
+	for p in powers_arr:
+		if not p or String(p.get("gesture_trigger")) != action_name:
+			continue
+		if fallback_match == null:
+			fallback_match = p
+		var forb2: Array = p.get("forbidden_transformations") if p.get("forbidden_transformations") != null else []
+		if cur_form != "" and forb2.has(cur_form):
+			continue
+		var req2: String = String(p.get("unlock_requirement_transformation")) if p.get("unlock_requirement_transformation") != null else ""
+		if req2 != "" and p_player.has_method("is_transformation_unlocked") and not bool(p_player.is_transformation_unlocked(req2)):
+			continue
+		return p
+
+	if fallback_match != null:
+		return fallback_match
+
+	# 3. Mapeo inteligente si el usuario hace el gesto característico de otro personaje
+	for p in powers_arr:
+		if not p:
+			continue
+		var gt: String = String(p.get("gesture_trigger"))
+		if action_name in ["kamehameha", "galick_ho"] and gt in ["galick_ho", "kamehameha"]:
+			return p
+		elif action_name in ["genkidama", "final_flash"] and gt in ["final_flash", "genkidama"]:
+			return p
+		elif action_name == "big_bang" and gt in ["big_bang", "galick_ho"]:
+			return p
+	return null
+
+
 ## Retorna la normal real de la palma de la mano del mando Quest 3 (alineado con character_instance.gd)
 func _get_ctrl_palm_dir(ctrl: XRController3D, hand_side: int) -> Vector3:
 	if not ctrl or not is_instance_valid(ctrl):
@@ -1366,6 +1401,13 @@ func _get_ctrl_palm_dir(ctrl: XRController3D, hand_side: int) -> Vector3:
 ## Calcula una dirección de disparo nivelada usando normal de palma + cámara + hombro alto (sin sesgo al cielo)
 func _compute_level_palm_aim_dir(ctrl: XRController3D, hand_side: int, camera: Camera3D, xr_origin: Node3D) -> Vector3:
 	var cam_dir: Vector3 = (-camera.global_transform.basis.z).normalized() if (camera and is_instance_valid(camera) and camera.is_inside_tree()) else Vector3.FORWARD
+	if DesktopXRSimulator.is_manual_free_aim_active():
+		if camera and is_instance_valid(camera) and camera.is_inside_tree() and ctrl and is_instance_valid(ctrl):
+			var aim_target: Vector3 = camera.global_position + cam_dir * 32.0
+			var to_aim: Vector3 = aim_target - ctrl.global_position
+			if to_aim.length_squared() > 0.01:
+				return to_aim.normalized()
+		return cam_dir
 	if not ctrl or not is_instance_valid(ctrl):
 		return cam_dir
 	var body_s: float = xr_origin.scale.y if (xr_origin and is_instance_valid(xr_origin) and xr_origin.is_inside_tree()) else 1.0
@@ -1570,7 +1612,7 @@ func _spawn_ki_blast_projectile(hand_side: int, is_charged: bool) -> void:
 	projectile.set("shooter_bp", atk_bp_kb)
 	projectile.set("shooter_in_furia", atk_furia_kb)
 	projectile.set("original_shooter", player)
-	if is_charged and opp_kb and is_instance_valid(opp_kb):
+	if is_charged and opp_kb and is_instance_valid(opp_kb) and not DesktopXRSimulator.is_manual_free_aim_active():
 		projectile.set("homing_target", opp_kb)
 		projectile.set("homing_strength", 1.35 if is_veg_p else 1.95)
 	projectile.set("was_launched_in_zenkai", bool(player and is_instance_valid(player) and player.get("is_in_zenkai_state")))
@@ -1917,9 +1959,22 @@ func _setup_sound_players() -> void:
 	print("[GesturePhaseTree] Reproductores de audio inicializados con éxito.")
 
 
+func _player_has_gesture_trigger(player: Node, trigger_id: String) -> bool:
+	if not player or not player.get("character_data"):
+		return false
+	var cdata: Resource = player.get("character_data")
+	if cdata and "powers" in cdata:
+		for p in cdata.powers:
+			if p and "gesture_trigger" in p and String(p.gesture_trigger) == trigger_id:
+				return true
+	return false
+
+
 func _play_charge_audio_for_node(node_key: String) -> void:
 	if not ki_blast_charge_player:
 		return
+	var player = _get_player_instance()
+	var is_raditz: bool = player != null and player.get("character_data") != null and "raditz" in String(player.character_data.character_name).to_lower()
 	var act_id: String = ""
 	match node_key:
 		"KAMEHAMEHA_CHARGE":
@@ -1927,11 +1982,11 @@ func _play_charge_audio_for_node(node_key: String) -> void:
 		"GENKIDAMA_CHARGE":
 			act_id = "goku.genkidama_charge"
 		"GALICK_HO_CHARGE":
-			act_id = "vegeta.galick_gun_charge"
+			act_id = "raditz.double_sunday_charge" if is_raditz else "vegeta.galick_gun_charge"
 		"FINAL_FLASH_CHARGE":
-			act_id = "vegeta.final_flash_charge"
+			act_id = "raditz.double_sunday_charge" if is_raditz else "vegeta.final_flash_charge"
 		"BIG_BANG_CHARGE":
-			act_id = "vegeta.big_bang_charge"
+			act_id = "raditz.saturday_crush_charge" if is_raditz else "vegeta.big_bang_charge"
 		"ARM_STRETCHED_OPEN_LEFT", "ARM_STRETCHED_OPEN_RIGHT":
 			act_id = "common.ki_blast_charge"
 	if act_id.is_empty():
@@ -2203,7 +2258,15 @@ func _update_special_charge_sphere(delta: float) -> void:
 		if power:
 			energy_color = power.energy_color
 			
-	var current_radius = base_radius * scale_multiplier
+	var max_orb_r: float = 0.55 if is_charging_genkidama else 0.28
+	var current_radius: float = minf(base_radius * scale_multiplier, max_orb_r)
+	if not is_charging_genkidama:
+		var cam_orb: Camera3D = get_viewport().get_camera_3d() if get_viewport() else null
+		if cam_orb and is_instance_valid(cam_orb):
+			var cam_to_orb: Vector3 = target_pos - cam_orb.global_position
+			if cam_to_orb.length() < 0.55:
+				var push_dir: Vector3 = cam_to_orb.normalized() if cam_to_orb.length_squared() > 0.0001 else (-cam_orb.global_transform.basis.z).normalized()
+				target_pos = cam_orb.global_position + push_dir * 0.55
 	if not special_charge_sphere or not is_instance_valid(special_charge_sphere):
 		special_charge_sphere = ZenkaiVFXManager.build_zenkai_orb_visual(get_tree().current_scene, current_radius, energy_color, true, true)
 		special_charge_sphere.name = "SpecialChargeSphere"
@@ -2212,14 +2275,14 @@ func _update_special_charge_sphere(delta: float) -> void:
 		special_charge_light = OmniLight3D.new()
 		special_charge_light.name = "SpecialChargeLight"
 		special_charge_light.light_color = energy_color
-		special_charge_light.light_energy = 5.0
+		special_charge_light.light_energy = 2.4
 		get_tree().current_scene.add_child(special_charge_light)
 		
 	special_charge_sphere.global_position = target_pos
 	special_charge_sphere.scale = Vector3.ONE * current_radius
 	special_charge_light.global_position = target_pos
-	special_charge_light.light_energy = 5.0 + charge_time * 2.0
-	special_charge_light.omni_range = current_radius * 10.0
+	special_charge_light.light_energy = clampf(2.0 + charge_time * 0.8, 2.0, 3.6)
+	special_charge_light.omni_range = current_radius * 8.0
 
 
 func _get_power_by_name(power_name: String) -> Resource:
@@ -2397,6 +2460,8 @@ func sync_controller_gesture_state(node_key: String) -> void:
 
 
 func get_aim_assist_zone(origin_pos: Vector3, raw_aim_dir: Vector3, is_super: bool = true) -> int:
+	if DesktopXRSimulator.is_manual_free_aim_active():
+		return 0
 	var dir_len_sq: float = raw_aim_dir.length_squared()
 	if dir_len_sq < 0.0001:
 		return 0
@@ -2424,6 +2489,8 @@ func apply_soft_aim_assist(origin_pos: Vector3, raw_aim_dir: Vector3, is_super: 
 	if dir_len_sq < 0.0001:
 		return Vector3.FORWARD
 	var aim_n: Vector3 = raw_aim_dir / sqrt(dir_len_sq)
+	if DesktopXRSimulator.is_manual_free_aim_active():
+		return aim_n
 	var opp: Node3D = _get_opponent_instance() as Node3D
 	if opp == null or not is_instance_valid(opp):
 		return aim_n

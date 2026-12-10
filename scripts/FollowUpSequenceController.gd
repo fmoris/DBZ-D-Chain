@@ -62,6 +62,7 @@ var _barrage_prev_trig_r: bool = false
 var _barrage_entry_hold: float = 0.0
 var _barrage_grip_hold: float = 0.0
 var _hammer_entry_hold: float = 0.0
+var _zenkai_finish_entry_hold: float = 0.0
 var _cached_desktop_sim: Node = null
 var _melee_entry_armed: bool = false
 
@@ -360,6 +361,7 @@ func _process(delta: float) -> void:
 		return
 
 	var real_dt: float = clampf(delta / maxf(Engine.time_scale, 0.005), 0.001, 0.08)
+	var pace_dt: float = CombatPracticeConfig.scale_combat_dt(real_dt)
 	_update_real_hand_velocities(real_dt)
 
 	match state:
@@ -377,20 +379,20 @@ func _process(delta: float) -> void:
 			_state_timer -= real_dt
 			var t_ramp: float = clampf(1.0 - (_state_timer / maxf(_ramp_total, 0.01)), 0.0, 1.0)
 			Engine.time_scale = lerpf(1.0, 0.12, t_ramp)
-			_tick_ai_stabilization(real_dt)
+			_tick_ai_stabilization(pace_dt)
 			_refresh_decision_hud()
 			if _state_timer <= 0.0:
 				_enter_decision_window()
 		FollowUpState.DECISION_WINDOW:
-			_process_decision_window(real_dt)
+			_process_decision_window(pace_dt)
 		FollowUpState.MINI_VANISH_HAMMER:
-			_process_mini_vanish_hammer(real_dt)
+			_process_mini_vanish_hammer(pace_dt)
 		FollowUpState.MINI_HAMMER_DEF:
-			_process_mini_hammer_def(real_dt)
+			_process_mini_hammer_def(pace_dt)
 		FollowUpState.MINI_KI_BARRAGE_ATK:
-			_process_mini_ki_barrage_atk(real_dt)
+			_process_mini_ki_barrage_atk(pace_dt)
 		FollowUpState.MINI_KI_BARRAGE_DEF:
-			_process_mini_ki_barrage_def(real_dt)
+			_process_mini_ki_barrage_def(pace_dt)
 		FollowUpState.MINI_FAST_SUPER_CHARGE:
 			# El temporizador de decisión queda pausado mientras carga Súper; el fin lo notifica HybridCombatController
 			Engine.time_scale = 0.12
@@ -406,20 +408,24 @@ func _show_followup_center_prompt(title: String, subtitle: String, col: Color, d
 func _enter_intro_pause(p_reason: String = "") -> void:
 	state = FollowUpState.HITSTOP
 	_intro_pause_reason = p_reason
-	_state_timer = _intro_pause_total
+	_state_timer = CombatPracticeConfig.scale_intro_pause(_intro_pause_total)
 	Engine.time_scale = 0.005
 	_hammer_entry_hold = 0.0
+	_zenkai_finish_entry_hold = 0.0
 	_barrage_entry_hold = 0.0
 	_melee_entry_armed = false
 	_build_visor_hud()
 	_refresh_intro_pause_hud()
 	if attacker and is_instance_valid(attacker) and bool(attacker.get("is_player")):
-		if p_reason == "hammer_slam_chain":
-			_show_followup_center_prompt("¡HAZ EL REMATE!", "RIVAL ESTAMPADO — ELIGE ACCION", Color(1.0, 0.42, 0.16), 1.0, 3)
+		var intro_dur: float = maxf(_state_timer, 1.0)
+		if _can_use_zenkai_meteor_finish():
+			_show_followup_center_prompt("⚡ ¡REMATE ZENKAI DISPONIBLE!", "2 PUÑOS AL FRENTE (REMATE) · O LANZA TU FINISHER", Color(1.0, 0.88, 0.16), intro_dur, 3)
+		elif p_reason == "hammer_slam_chain":
+			_show_followup_center_prompt("INICIA SECUENCIA DE REMATE", "RIVAL ESTAMPADO — ELIGE ACCIÓN", Color(1.0, 0.42, 0.16), intro_dur, 3)
 		elif chain_depth >= 2:
-			_show_followup_center_prompt("¡SIGUE LA CADENA!", "REBOTE Z x%d — ELIGE ACCION" % chain_depth, Color(1.0, 0.86, 0.20), 1.0, 3)
+			_show_followup_center_prompt("INICIA SECUENCIA EN CADENA x%d" % chain_depth, "ELIGE: MELEE · MARTILLO · SÚPER · LLUVIA", Color(1.0, 0.86, 0.20), intro_dur, 3)
 		else:
-			_show_followup_center_prompt("¡CONTINUA LA SECUENCIA!", "MELEE, MARTILLO, SUPER O LLUVIA", Color(1.0, 0.88, 0.22), 1.0, 3)
+			_show_followup_center_prompt("INICIA UNA SECUENCIA NUEVA", "ELIGE: MELEE · MARTILLO · SÚPER · LLUVIA", Color(1.0, 0.88, 0.22), intro_dur, 3)
 	# Defender already reads the visor status HUD. A second center prompt overlaps those two lines.
 	var pf: Node3D = _get_player_fighter()
 	if pf and is_instance_valid(pf) and pf.has_method("_get_gesture_tree"):
@@ -485,6 +491,8 @@ func _enter_decision_window() -> void:
 func _tick_ai_stabilization(real_dt: float) -> void:
 	if not defender or not is_instance_valid(defender) or bool(defender.get("is_player")):
 		return
+	if CombatPracticeConfig.is_dummy_opponent():
+		return
 	var v_state: int = int(defender.get("vulnerability_state")) if defender.get("vulnerability_state") != null else 0
 	if v_state != 1: # AIRBORNE_LAUNCHED
 		return
@@ -541,6 +549,21 @@ func _poll_player_decision_gestures(real_dt: float) -> void:
 	var l_fwd_z: float = (lc.global_position - head_p).dot(cam_fwd)
 	var r_fwd_z: float = (rc.global_position - head_p).dot(cam_fwd)
 
+	# 0. REMATE METEORO ZENKAI (Global): solo si atacante está en Zenkai y el rival está estampado en cráter
+	if _can_use_zenkai_meteor_finish() and Input.is_physical_key_pressed(KEY_F):
+		if choose_zenkai_meteor_finish():
+			return
+	var zenkai_fwd_pose: bool = l_fist and r_fist and l_fwd_z >= 0.24 and r_fwd_z >= 0.24 and l_rel_y < 0.22 and r_rel_y < 0.22
+	var zenkai_squeeze_pose: bool = l_fist and r_fist and l_rel_y < -0.04 and r_rel_y < -0.04
+	if _can_use_zenkai_meteor_finish() and (zenkai_fwd_pose or zenkai_squeeze_pose):
+		_zenkai_finish_entry_hold += real_dt
+		var req_hold: float = 0.10 if zenkai_fwd_pose else 0.22
+		if _zenkai_finish_entry_hold >= req_hold:
+			if choose_zenkai_meteor_finish():
+				return
+	else:
+		_zenkai_finish_entry_hold = 0.0
+
 	# 1. VANISH + MARTILLO: ambos puños cerrados elevados sobre la cabeza
 	if l_fist and r_fist and (l_rel_y >= -0.04 and r_rel_y >= -0.04):
 		_hammer_entry_hold += real_dt
@@ -579,7 +602,10 @@ func _poll_ai_decision(real_dt: float) -> void:
 	var def_vuln: bool = defender.has_method("is_vulnerable_defenseless") and bool(defender.is_vulnerable_defenseless())
 	var atk_ki: float = float(attacker.get("current_ki")) if attacker.get("current_ki") != null else 0.0
 
-	# Priorizar Martillo sobre objetivo aéreo, Súper/Lluvia sobre objetivo estampado y Melee para Rebotes Z
+	# Priorizar Remate Zenkai / Súper sobre objetivo estampado, Martillo sobre objetivo aéreo y Melee para Rebotes Z
+	if _can_use_zenkai_meteor_finish() and randf() < 0.65:
+		if choose_zenkai_meteor_finish():
+			return
 	if def_crashed and atk_ki >= 28.0 and randf() < 0.55:
 		if choose_ai_fast_super():
 			return
@@ -673,6 +699,37 @@ func choose_ai_fast_super() -> bool:
 	return true
 
 
+func _can_use_zenkai_meteor_finish() -> bool:
+	if not is_active or not attacker or not is_instance_valid(attacker) or not defender or not is_instance_valid(defender):
+		return false
+	var atk_zenkai: bool = bool(attacker.get("is_in_zenkai_state")) or bool(attacker.get("is_comeback_zenkai"))
+	if not atk_zenkai:
+		return false
+	var def_crashed: bool = int(defender.get("vulnerability_state")) == 3 or bool(defender.get("is_defenseless_crash"))
+	return def_crashed
+
+
+func choose_zenkai_meteor_finish() -> bool:
+	if not _can_use_zenkai_meteor_finish():
+		return false
+	last_action_chosen = "zenkai_meteor_finish"
+	_clear_action_hud()
+	_teleport_attacker_above_defender()
+	var def_root: Node3D = defender.get_spatial_root() if defender.has_method("get_spatial_root") else defender
+	if is_inside_tree() and get_tree() and def_root:
+		ZenkaiVFXManager.spawn_zenkai_explosion(get_tree(), def_root.global_position + Vector3.UP * 0.6, 5, Color(1.0, 0.88, 0.22, 1.0), true)
+	if _audio_player:
+		AudioActionManager.play_action("common.melee_hit_heavy", _audio_player)
+	_pulse_attacker_hands(240.0, 1.0, 0.28)
+	_pulse_defender_hands(240.0, 1.0, 0.30)
+	var atk_ref: Node3D = attacker
+	var def_ref: Node3D = defender
+	_finish_sequence("zenkai_meteor_finish", false)
+	if atk_ref and is_instance_valid(atk_ref) and atk_ref.has_method("trigger_zenkai_match_finish"):
+		atk_ref.trigger_zenkai_match_finish(atk_ref, def_ref, "REMATE METEORO ZENKAI")
+	return true
+
+
 func choose_vanish_hammer() -> bool:
 	if not is_active:
 		return false
@@ -703,7 +760,7 @@ func choose_vanish_hammer() -> bool:
 			_def_hammer_early_lockout = false
 			Engine.time_scale = 0.25
 			_build_defense_box_hud("🔨", Color(0.95, 0.22, 1.0, 0.95), "🕹️ Stick (Verde): Z-Vanish | 🛡️ Guardia X: Frenar")
-			_show_followup_center_prompt("¡TE TOCA DEFENDER!", "ESQUIVA O FRENA EL MARTILLAZO", Color(0.95, 0.30, 1.0), 0.75, 2)
+			_show_followup_center_prompt("PREPÁRATE PARA DEFENDER", "ESQUIVA O FRENA EL MARTILLAZO", Color(0.95, 0.30, 1.0), CombatPracticeConfig.scale_intro_pause(0.85), 2)
 		else:
 			state = FollowUpState.MINI_VANISH_HAMMER
 			_state_timer = 0.35
@@ -748,7 +805,7 @@ func choose_ki_barrage(force_relaunch_finisher: int = -1) -> bool:
 			_def_trig_prev_r = false
 			Engine.time_scale = 0.35
 			_build_defense_box_hud("💥", Color(0.20, 0.88, 1.0, 0.95), "💥 Trigger (Verde): Desviar | 🛡️ Guardia X | B/Y: Kiai")
-			_show_followup_center_prompt("¡TE TOCA DEFENDER!", "DESVIA LA LLUVIA DE KI", Color(0.22, 0.92, 1.0), 0.75, 2)
+			_show_followup_center_prompt("PREPÁRATE PARA DEFENDER", "DESVÍA LA LLUVIA DE KI", Color(0.22, 0.92, 1.0), CombatPracticeConfig.scale_intro_pause(0.85), 2)
 		else:
 			state = FollowUpState.MINI_KI_BARRAGE_DEF
 			_def_notes.clear()
@@ -1085,15 +1142,30 @@ func fire_barrage_shot(hand_side: int, force_knockdown: bool = false) -> bool:
 		var side_x: float = -0.35 if hand_side == 0 else 0.35
 		spawn_pos += attacker.global_transform.basis * Vector3(side_x, 0.0, 0.45)
 
-	var def_pos: Vector3 = defender.global_position + Vector3(0.0, 1.05, 0.0)
-	var to_def: Vector3 = (def_pos - spawn_pos).normalized()
-	if to_def.length_squared() < 0.001:
-		to_def = Vector3.FORWARD
-	var side_vec: Vector3 = to_def.cross(Vector3.UP).normalized()
-	if side_vec.length_squared() < 0.001:
-		side_vec = Vector3.RIGHT
-	var arc_sign: float = -1.0 if (hand_side == 0) else 1.0
-	var spread_dir: Vector3 = (to_def + side_vec * arc_sign * 0.36 + Vector3.UP * randf_range(0.06, 0.24)).normalized()
+	var pc_free_aim: bool = bool(attacker.get("is_player")) and DesktopXRSimulator.is_manual_free_aim_active()
+	var spread_dir: Vector3
+	if pc_free_aim:
+		var cam_b: Camera3D = _get_player_camera()
+		var cam_fwd_b: Vector3 = (-cam_b.global_transform.basis.z).normalized() if (cam_b and is_instance_valid(cam_b)) else Vector3.FORWARD
+		var dist_est: float = maxf(spawn_pos.distance_to(defender.global_position + Vector3(0.0, 1.05, 0.0)), 14.0)
+		var aim_pt: Vector3 = (cam_b.global_position + cam_fwd_b * dist_est) if (cam_b and is_instance_valid(cam_b)) else (spawn_pos + cam_fwd_b * dist_est)
+		var to_aim: Vector3 = (aim_pt - spawn_pos).normalized()
+		if to_aim.length_squared() < 0.001:
+			to_aim = cam_fwd_b
+		var side_b: Vector3 = to_aim.cross(Vector3.UP).normalized()
+		if side_b.length_squared() < 0.001:
+			side_b = Vector3.RIGHT
+		spread_dir = (to_aim + side_b * randf_range(-0.025, 0.025) + Vector3.UP * randf_range(-0.02, 0.02)).normalized()
+	else:
+		var def_pos: Vector3 = defender.global_position + Vector3(0.0, 1.05, 0.0)
+		var to_def: Vector3 = (def_pos - spawn_pos).normalized()
+		if to_def.length_squared() < 0.001:
+			to_def = Vector3.FORWARD
+		var side_vec: Vector3 = to_def.cross(Vector3.UP).normalized()
+		if side_vec.length_squared() < 0.001:
+			side_vec = Vector3.RIGHT
+		var arc_sign: float = -1.0 if (hand_side == 0) else 1.0
+		spread_dir = (to_def + side_vec * arc_sign * 0.36 + Vector3.UP * randf_range(0.06, 0.24)).normalized()
 
 	var energy_col := Color(0.20, 0.85, 1.0, 0.95)
 	if attacker.get("character_data") and attacker.character_data.powers.size() > 0:
@@ -1112,8 +1184,9 @@ func fire_barrage_shot(hand_side: int, force_knockdown: bool = false) -> bool:
 	proj.set("explosion_radius", 2.6 if force_knockdown else (2.4 if is_final else 1.1))
 	proj.set("shooter_node", attacker)
 	proj.set("original_shooter", attacker)
-	proj.set("homing_target", defender)
-	proj.set("homing_strength", 15.5)
+	if not pc_free_aim:
+		proj.set("homing_target", defender)
+		proj.set("homing_strength", 15.5)
 	proj.set("is_volley_final", is_final)
 	proj.set("is_renzoku_juggle", not force_knockdown)
 	proj.set("is_renzoku_knockdown", force_knockdown)
@@ -1481,6 +1554,49 @@ func _build_visor_hud() -> void:
 
 			_card_slots.append({ "id": mv_id, "title": mv_title, "cue": mv_cue, "bg_mat": bgm, "ic_mat": icm, "lbl": lbl })
 
+		if _can_use_zenkai_meteor_finish():
+			var z_slot := Node3D.new()
+			z_slot.position = Vector3(0.0, -0.118, 0.002)
+			_hud_anchor.add_child(z_slot)
+
+			var z_bg := MeshInstance3D.new()
+			var z_cq := QuadMesh.new()
+			z_cq.size = Vector2(0.56, 0.072)
+			z_bg.mesh = z_cq
+			var z_bgm := StandardMaterial3D.new()
+			z_bgm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			z_bgm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			z_bgm.no_depth_test = true
+			z_bgm.render_priority = 123
+			z_bgm.albedo_color = Color(0.32, 0.20, 0.02, 0.94)
+			z_bg.material_override = z_bgm
+			z_slot.add_child(z_bg)
+
+			var z_ic := MeshInstance3D.new()
+			z_ic.mesh = iq
+			z_ic.position = Vector3(-0.235, 0.0, 0.002)
+			var z_icm := StandardMaterial3D.new()
+			z_icm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			z_icm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			z_icm.no_depth_test = true
+			z_icm.render_priority = 125
+			var z_tex: Texture2D = _get_ui_tex("finisher_lv2.png")
+			if z_tex:
+				z_icm.albedo_texture = z_tex
+			z_ic.material_override = z_icm
+			z_slot.add_child(z_ic)
+
+			var z_lbl := Label3D.new()
+			z_lbl.font_size = 17
+			z_lbl.pixel_size = 0.00120
+			z_lbl.no_depth_test = true
+			z_lbl.render_priority = 126
+			z_lbl.outline_size = 8
+			z_lbl.position = Vector3(0.022, 0.0, 0.003)
+			z_slot.add_child(z_lbl)
+
+			_card_slots.append({ "id": "zenkai_meteor_finish", "title": "☠️ REMATE ZENKAI (K.O.)", "cue": "✊✊ 2 Puños al Frente / [F]", "bg_mat": z_bgm, "ic_mat": z_icm, "lbl": z_lbl })
+
 		_timer_fill = MeshInstance3D.new()
 		var tq := QuadMesh.new()
 		tq.size = Vector2(1.0, 0.010)
@@ -1652,11 +1768,21 @@ func _refresh_card_slots_visuals() -> void:
 	var cur_ki: float = float(attacker.get("current_ki")) if attacker.get("current_ki") != null else 0.0
 	for slot in _card_slots:
 		var mid: String = String(slot["id"])
-		var cost: float = get_move_ki_cost(mid)
-		var afford: bool = cur_ki >= cost
 		var lbl: Label3D = slot["lbl"] as Label3D
 		var bgm: StandardMaterial3D = slot["bg_mat"] as StandardMaterial3D
 		var icm: StandardMaterial3D = slot["ic_mat"] as StandardMaterial3D
+		if mid == "zenkai_meteor_finish":
+			var pulse_z: float = 0.5 + 0.5 * sin(float(Time.get_ticks_msec()) * 0.012)
+			if lbl:
+				lbl.text = "%s  [0 Ki]\n%s" % [String(slot["title"]), String(slot["cue"])]
+				lbl.modulate = Color(1.0, 0.86 + pulse_z * 0.14, 0.20 + pulse_z * 0.25)
+			if bgm:
+				bgm.albedo_color = Color(0.30 + pulse_z * 0.18, 0.18 + pulse_z * 0.12, 0.02, 0.94)
+			if icm:
+				icm.albedo_color = Color(1.0, 0.94, 0.35 + pulse_z * 0.30)
+			continue
+		var cost: float = get_move_ki_cost(mid)
+		var afford: bool = cur_ki >= cost
 		var disp_title: String = "MELEE (Z)" if (mid == "melee_chase" and chain_depth >= 2) else String(slot["title"])
 		var disp_cue: String = "👊 Rebote Z" if (mid == "melee_chase" and chain_depth >= 2) else String(slot["cue"])
 		if lbl:

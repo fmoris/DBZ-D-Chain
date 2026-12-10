@@ -53,6 +53,8 @@ var knockback_drag: float = 24.0 # Fricción alta para frenado realista de cuerp
 var gravity: float = 9.8
 var is_knocked_back: bool = false
 var is_ballistic_launch: bool = false
+const MAX_BALLISTIC_FLIGHT_SEC: float = 1.5
+const SUPER_GROUND_SLAM_HEIGHT: float = 2.2
 var ballistic_air_damping: float = 1.18
 var ballistic_gravity: float = 10.5
 var ballistic_elapsed: float = 0.0
@@ -213,6 +215,8 @@ var _followup_banner_node: Node3D = null
 # Estado y control de Secuencia de Super Haz (Bullet-Time para técnicas supremas)
 var is_in_beam_sequence: bool = false
 var active_beam_sequence: Node3D = null
+var _cached_kami_stage: Node = null
+var _kami_stage_checked: bool = false
 var active_genkidama_orb: Node3D = null
 var is_in_beam_clash: bool = false
 
@@ -273,7 +277,13 @@ const GLOBAL_SUPER_RECOVERY_SEC: float = 3.0
 var super_meter: float = 0.0
 var super_meter_waived: bool = false
 var comeback_zenkai_timer: float = 0.0
-const COMEBACK_ZENKAI_DURATION_SEC: float = 15.0
+const COMEBACK_ZENKAI_DURATION_SEC: float = 25.0
+const ZENKAI_DOMINANCE_LEAD_THRESHOLD: float = 0.38
+const ZENKAI_DOMINANCE_EXIT_THRESHOLD: float = 0.25
+const ZENKAI_ACTIVATION_MIN_KI: float = 45.0
+const ZENKAI_FINISHER_CHARGE_SPEED_MULT: float = 1.6
+var _comeback_zenkai_used: bool = false
+var _zenkai_hud_state_cache: Dictionary = {}
 var _limit_break_tiers_used: Array[int] = []
 var _is_limit_break_running: bool = false
 var _pending_limit_break_leader: Node3D = null
@@ -313,6 +323,60 @@ var _revert_zenkai_grace_timer: float = 0.0
 func _ready() -> void:
 	if character_data:
 		setup_character()
+	if is_player:
+		var u_args: PackedStringArray = OS.get_cmdline_user_args()
+		if u_args.has("--zenkai-test"):
+			call_deferred("_apply_cmdline_zenkai_test", "final_flash")
+		elif u_args.has("--zenkai-explosion"):
+			call_deferred("_apply_cmdline_zenkai_test", "final_explosion")
+		elif u_args.has("--zenkai-meteor"):
+			call_deferred("_apply_cmdline_zenkai_test", "meteor")
+
+
+func _apply_cmdline_zenkai_test(mode: String) -> void:
+	if not is_inside_tree() or not get_tree():
+		return
+	await get_tree().create_timer(0.65).timeout
+	if not is_inside_tree() or not character_data:
+		return
+	CombatPracticeConfig.passive_dummy_opponent = true
+	if character_data.transformations.size() >= 2:
+		for ti: int in range(2):
+			var tr: TransformationData = character_data.transformations[ti]
+			if tr:
+				unlock_transformation(tr.form_name)
+		transform_to(1, true)
+	current_np = maxf(get_active_max_np() * 0.90, 50000.0)
+	secured_np_threshold_ratio = 0.85
+	current_ki = get_max_ki()
+	super_meter = 100.0
+	var opp: Node3D = _get_opponent()
+	var opp_np: float = float(opp.get("current_np")) if (opp and is_instance_valid(opp) and opp.get("current_np") != null) else 9000.0
+	check_zenkai_conditions(opp_np)
+	_notify_stats()
+	if not opp or not is_instance_valid(opp):
+		return
+
+	if mode == "meteor":
+		if opp.has_method("enter_crashed_stamped"):
+			opp.enter_crashed_stamped(self, 1.5)
+		_start_followup_controller(opp, 1.5, "hammer_strike", false)
+		await get_tree().create_timer(1.5, true, false, true).timeout
+		if is_inside_tree() and active_followup_controller and is_instance_valid(active_followup_controller) and active_followup_controller.has_method("choose_zenkai_meteor_finish"):
+			active_followup_controller.choose_zenkai_meteor_finish()
+	else:
+		await get_tree().create_timer(1.4, true, false, true).timeout
+		if not is_inside_tree() or not is_instance_valid(opp):
+			return
+		var my_root: Node3D = get_spatial_root()
+		var opp_root: Node3D = opp.get_spatial_root() if opp.has_method("get_spatial_root") else opp
+		var dir_to_opp: Vector3 = (opp_root.global_position - my_root.global_position)
+		dir_to_opp.y = 0.0
+		dir_to_opp = dir_to_opp.normalized() if dir_to_opp.length_squared() > 0.001 else Vector3.FORWARD
+		if mode == "final_explosion":
+			start_super_beam_sequence("Final Explosion", Color(1.0, 0.72, 0.12, 1.0), 6800.0, 5, dir_to_opp)
+		else:
+			start_super_beam_sequence("Final Flash", Color(1.0, 0.92, 0.18, 1.0), 5200.0, 4, dir_to_opp)
 
 func setup_character() -> void:
 	current_ki = character_data.base_ki / 2.0
@@ -324,6 +388,7 @@ func setup_character() -> void:
 	_pending_bp_popup_accum = 0.0
 	is_in_zenkai_state = false
 	is_comeback_zenkai = false
+	_comeback_zenkai_used = false
 	zenkai_source = ""
 	is_in_furia = false
 	is_match_over = false
@@ -609,7 +674,8 @@ func _hide_first_person_head_meshes(node: Node) -> void:
 	if node is MeshInstance3D:
 		var mi: MeshInstance3D = node as MeshInstance3D
 		var nl: String = mi.name.to_lower()
-		if ("face" in nl) or ("hair" in nl) or ("eye" in nl) or ("eyebrow" in nl) or ("eyeline" in nl) or ("mouth" in nl) or ("tooth" in nl) or ("ear" in nl):
+		var is_face_mesh: bool = ("face" in nl) and (not "surface" in nl)
+		if is_face_mesh or ("hair" in nl) or ("eye" in nl) or ("eyebrow" in nl) or ("eyeline" in nl) or ("mouth" in nl) or ("tooth" in nl) or ("ear" in nl) or ("scouter" in nl) or ("item_a" in nl) or ("item_b" in nl):
 			mi.visible = false
 	for child: Node in node.get_children():
 		_hide_first_person_head_meshes(child)
@@ -627,8 +693,33 @@ func _apply_model_variant_visibility(model_path: String) -> void:
 		var is_transformed: bool = current_transformation != null
 		_apply_zenkai_visibility_recursive(body_mesh_instance, model_file, is_transformed)
 		set_mouth_expression(0)
+	elif "raditz" in model_file:
+		_apply_raditz_scouter_visibility_recursive(body_mesh_instance)
 	if is_player:
 		_hide_first_person_head_meshes(body_mesh_instance)
+
+
+func _apply_raditz_scouter_visibility_recursive(node: Node) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		var nl: String = mi.name.to_lower()
+		# Ocultar variantes duplicadas del scouter (solo dejar scouter1 carcasa + item_a02 lente principal)
+		if ("item_a03" in nl) or ("item_a04" in nl) or ("item_b04" in nl) or ("scouter_new" in nl) or ("scouter_light" in nl):
+			mi.visible = false
+		elif ("scouter_panel" in nl) or ("item_a02" in nl):
+			mi.visible = true
+			var lens_mat := StandardMaterial3D.new()
+			lens_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			lens_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			lens_mat.albedo_color = Color(0.24, 1.0, 0.42, 0.36)
+			lens_mat.emission_enabled = true
+			lens_mat.emission = Color(0.18, 0.95, 0.38)
+			lens_mat.emission_energy_multiplier = 0.65
+			lens_mat.roughness = 0.12
+			lens_mat.metallic = 0.05
+			mi.material_override = lens_mat
+	for child: Node in node.get_children():
+		_apply_raditz_scouter_visibility_recursive(child)
 
 
 func _apply_zenkai_visibility_recursive(node: Node, model_file: String, is_transformed: bool) -> void:
@@ -750,6 +841,7 @@ func swap_character_data(new_data: CharacterData) -> void:
 	secured_np_threshold_ratio = 0.25
 	is_in_zenkai_state = false
 	is_comeback_zenkai = false
+	_comeback_zenkai_used = false
 	zenkai_source = ""
 	is_in_furia = false
 	is_match_over = false
@@ -1019,8 +1111,8 @@ func _physics_process(delta: float) -> void:
 		# Follow-Up baja Engine.time_scale a 0.005–0.12. Lanzamiento y empuje fuerte integran en tiempo real.
 		var hard_launch: bool = is_ballistic_launch or (is_knocked_back and velocity.length_squared() > 64.0)
 		var motion_dt: float = delta
-		if hard_launch and Engine.time_scale < 0.85:
-			motion_dt = clampf(delta / maxf(Engine.time_scale, 0.005), 0.001, 0.08)
+		if hard_launch and Engine.time_scale < 0.20:
+			motion_dt = clampf(delta / maxf(Engine.time_scale, 0.005), 0.001, 0.05)
 		var move_step: Vector3 = velocity * (motion_dt if hard_launch else delta)
 		var kb_mover: Node3D = (get_parent() as Node3D) if (is_player and get_parent() is Node3D) else self
 		var safe_step: Vector3 = _resolve_solid_arena_step(kb_mover, move_step, false)
@@ -1038,20 +1130,20 @@ func _physics_process(delta: float) -> void:
 			velocity.y = move_toward(maxf(velocity.y, 0.0), 0.0, 4.5 * delta)
 		elif is_ballistic_launch and not is_ragdoll_active:
 			ballistic_elapsed += motion_dt
-			if current_pos.y <= ground_h + 0.005 and ballistic_elapsed >= 0.24 and pre_clamp_vy <= 0.0:
+			if current_pos.y <= ground_h + 0.08 and (ballistic_elapsed >= 0.06 or pre_clamp_vy <= -2.5) and pre_clamp_vy <= 0.35:
 				is_ballistic_launch = false
 				ballistic_elapsed = 0.0
-				if pre_clamp_vy <= -13.5 and is_knocked_back:
+				if pre_clamp_vy <= -4.0 and is_knocked_back:
 					_on_ground_crash_impact(absf(pre_clamp_vy), current_pos, ground_h)
-					velocity = Vector3.ZERO
-					is_knocked_back = false
-				else:
-					if pre_clamp_vy <= -2.5:
-						_spawn_ground_crash_vfx(Vector3(current_pos.x, ground_h + 0.05, current_pos.z), false)
-					velocity.x *= 0.65
-					velocity.z *= 0.65
-					velocity.y = 0.0
-					knockback_drag = 9.0
+				elif pre_clamp_vy <= -1.5:
+					_spawn_ground_crash_vfx(Vector3(current_pos.x, ground_h + 0.05, current_pos.z), false)
+				velocity = Vector3.ZERO
+				is_knocked_back = false
+			elif ballistic_elapsed >= MAX_BALLISTIC_FLIGHT_SEC:
+				is_ballistic_launch = false
+				ballistic_elapsed = 0.0
+				velocity = Vector3.ZERO
+				is_knocked_back = false
 			else:
 				velocity = step_ballistic_launch_velocity(velocity, motion_dt, ballistic_air_damping, ballistic_gravity)
 		else:
@@ -2246,26 +2338,29 @@ func check_zenkai_conditions(opponent_np: float) -> void:
 
 	var active_max: float = get_active_max_np()
 
-	# Zenkai por Dominio Absoluto (GDD Canon): requiere brecha >= 40% BP + Acto II (>= 70% NP en Base o transformado)
-	var act_ii_reached: bool = (current_transformation != null) or (current_np >= active_max * 0.70)
+	var has_transformations: bool = character_data != null and not character_data.transformations.is_empty()
+	var act_iii_reached: bool = (
+		(current_transformation_index >= 1)
+		or (current_transformation != null and secured_np_threshold_ratio >= 0.50)
+		or (not has_transformations and secured_np_threshold_ratio >= 0.75)
+	)
 	var opp_z_chk: Node3D = _get_opponent()
 	var opp_in_revert_grace: bool = opp_z_chk != null and is_instance_valid(opp_z_chk) and float(opp_z_chk.get("_revert_zenkai_grace_timer") if opp_z_chk.get("_revert_zenkai_grace_timer") != null else 0.0) > 0.0
-	if lead_ratio >= 0.40 and act_ii_reached and not opp_in_revert_grace:
+	if lead_ratio >= ZENKAI_DOMINANCE_LEAD_THRESHOLD and act_iii_reached and not opp_in_revert_grace:
 		if not is_in_zenkai_state:
 			is_in_zenkai_state = true
 			zenkai_source = "dominance"
+			_prepare_zenkai_activation_resources()
 			emit_signal("zenkai_activated", "dominance")
 			if in_seq:
-				if character_data:
-					current_ki = minf(current_ki + 35.0, get_max_ki())
 				_update_aura_visuals()
 				_pending_zenkai_dramatic_source = "dominance"
 			else:
 				_on_zenkai_dramatic_trigger("dominance")
 			var c_name_z: String = character_data.character_name if character_data else name
-			_log_combat_event("⚡ ¡DOMINIO ZENKAI ACTIVADO (%s)! Brecha ≥40%% BP — FINISHER LISTO" % c_name_z, "success")
+			_log_combat_event("⚡ ¡DOMINIO ZENKAI ACTIVADO (%s)! Brecha ≥38%% BP — FINISHER LISTO" % c_name_z, "success")
 			_notify_stats()
-	elif is_in_zenkai_state and (lead_ratio < 0.28 or (current_transformation == null and current_np < active_max * 0.58)):
+	elif is_in_zenkai_state and (lead_ratio < ZENKAI_DOMINANCE_EXIT_THRESHOLD or not act_iii_reached):
 		is_in_zenkai_state = false
 		zenkai_source = ""
 		if _pending_zenkai_dramatic_source == "dominance":
@@ -2343,6 +2438,8 @@ func trigger_limit_break_transformation(leader: Node3D, allow_during_sequence: b
 	# Jugador nunca auto-transforma: redirigir a oferta manual
 	if is_player:
 		return _offer_player_limit_break(leader, allow_during_sequence)
+	if CombatPracticeConfig.is_dummy_opponent():
+		return false
 	if _is_limit_break_running or is_match_over:
 		return false
 	var next_idx: int = _resolve_limit_break_form_index(leader)
@@ -2379,17 +2476,17 @@ func trigger_limit_break_transformation(leader: Node3D, allow_during_sequence: b
 	return true
 
 func trigger_comeback_zenkai() -> void:
-	if is_match_over:
+	if is_match_over or _comeback_zenkai_used:
 		return
 	if not is_in_zenkai_state:
+		_comeback_zenkai_used = true
 		is_in_zenkai_state = true
 		is_comeback_zenkai = true
 		comeback_zenkai_timer = COMEBACK_ZENKAI_DURATION_SEC
 		zenkai_source = "comeback"
+		_prepare_zenkai_activation_resources()
 		emit_signal("zenkai_activated", "comeback")
 		if is_in_active_combat_sequence():
-			if character_data:
-				current_ki = minf(current_ki + 35.0, get_max_ki())
 			_update_aura_visuals()
 			_pending_zenkai_dramatic_source = "comeback"
 		else:
@@ -2397,17 +2494,138 @@ func trigger_comeback_zenkai() -> void:
 		_notify_stats()
 		_check_transformation_unlocks()
 		var c_name: String = character_data.character_name if character_data else name
-		_log_combat_event("🔥 ¡FURIA ZENKAI COMEBACK (%s)! Ventana épica de %.0fs — REMONTADA LISTA" % [c_name, COMEBACK_ZENKAI_DURATION_SEC], "warning")
+		_log_combat_event("🔥 ¡FURIA ZENKAI COMEBACK (%s)! Ventana única de %.0fs — FINISHER LISTO" % [c_name, COMEBACK_ZENKAI_DURATION_SEC], "warning")
 		print("[CharacterInstance] %s: ¡ZENKAI COMEBACK ACTIVADO! Ventana de %.0fs para liquidar." % [c_name, COMEBACK_ZENKAI_DURATION_SEC])
 
 
-func _on_zenkai_dramatic_trigger(source: String) -> void:
+func _prepare_zenkai_activation_resources() -> void:
 	if character_data:
-		current_ki = minf(current_ki + 35.0, get_max_ki())
+		current_ki = minf(maxf(current_ki + 35.0, ZENKAI_ACTIVATION_MIN_KI), get_max_ki())
+		for p_res in character_data.powers:
+			var p: PowerData = p_res as PowerData
+			if p != null and p.is_finisher:
+				_power_cooldowns.erase(p.power_name)
+	global_super_recovery_timer = 0.0
+
+
+func can_power_trigger_zenkai_ko(power: Resource) -> bool:
+	if not (is_in_zenkai_state or is_comeback_zenkai):
+		return false
+	return power != null and bool(power.get("is_finisher"))
+
+
+func can_power_name_trigger_zenkai_ko(p_name: String) -> bool:
+	if not (is_in_zenkai_state or is_comeback_zenkai):
+		return false
+	var p: PowerData = get_power_by_name(p_name)
+	return can_power_trigger_zenkai_ko(p)
+
+
+func get_zenkai_finisher_banner_title(p_name: String) -> String:
+	var p: PowerData = get_power_by_name(p_name)
+	if p and p.get("zenkai_banner_title") != null:
+		var custom_title: String = String(p.get("zenkai_banner_title")).strip_edges()
+		if not custom_title.is_empty():
+			return custom_title
+	return p_name
+
+
+func get_available_zenkai_hint() -> String:
+	if not character_data or character_data.powers.is_empty():
+		return "LANZA TU FINISHER O REMATE EN CRÁTER"
+	var cur_form: String = current_transformation.form_name if current_transformation else ""
+	var hints: PackedStringArray = PackedStringArray()
+	for p_res in character_data.powers:
+		var p: PowerData = p_res as PowerData
+		if p == null or not p.is_finisher:
+			continue
+		if cur_form != "" and p.forbidden_transformations.has(cur_form):
+			continue
+		if p.unlock_requirement_transformation != "" and current_transformation == null:
+			continue
+		var h: String = p.zenkai_gesture_hint.strip_edges()
+		if h.is_empty():
+			h = p.power_name.to_upper()
+		hints.append(h)
+	if hints.is_empty():
+		return "TRANSFÓRMATE PARA FINISHER O REMATE EN CRÁTER"
+	return " · ".join(hints)
+
+
+func _get_available_zenkai_hint_pc() -> String:
+	if not character_data or character_data.powers.is_empty():
+		return "[F] REMATE EN CRÁTER"
+	var cur_form: String = current_transformation.form_name if current_transformation else ""
+	var char_low: String = character_data.character_name.to_lower()
+	for p_res in character_data.powers:
+		var p: PowerData = p_res as PowerData
+		if p == null or not p.is_finisher:
+			continue
+		if cur_form != "" and p.forbidden_transformations.has(cur_form):
+			continue
+		if p.unlock_requirement_transformation != "" and current_transformation == null:
+			continue
+		var trig: String = String(p.gesture_trigger).to_lower()
+		var key_lbl: String = "1"
+		if "vegeta" in char_low:
+			if trig == "final_flash":
+				key_lbl = "3"
+			elif trig == "big_bang":
+				key_lbl = "2"
+		elif "raditz" in char_low:
+			key_lbl = "1"
+		else:
+			if trig == "genkidama":
+				key_lbl = "2"
+			else:
+				key_lbl = "1"
+		return "[%s] %s · [F] REMATE" % [key_lbl, p.power_name.to_upper()]
+	return "TRANSFÓRMATE [Z] · [F] REMATE EN CRÁTER"
+
+
+func get_zenkai_hud_state() -> Dictionary:
+	var opp_ref: Node3D = _get_opponent()
+	var opp_np: float = float(opp_ref.get("current_np")) if (opp_ref and is_instance_valid(opp_ref) and opp_ref.get("current_np") != null) else current_np
+	var max_pair: float = maxf(maxf(current_np, opp_np), 1000.0)
+	var lead_ratio: float = (current_np - opp_np) / max_pair
+	var has_transformations: bool = character_data != null and not character_data.transformations.is_empty()
+	var act_iii_reached: bool = (
+		(current_transformation_index >= 1)
+		or (current_transformation != null and secured_np_threshold_ratio >= 0.50)
+		or (not has_transformations and secured_np_threshold_ratio >= 0.75)
+	)
+	var progress_ratio: float = clampf(lead_ratio / ZENKAI_DOMINANCE_LEAD_THRESHOLD, 0.0, 1.0) if lead_ratio >= 0.22 else 0.0
+	var needs_act_iii: bool = (not is_in_zenkai_state) and lead_ratio >= 0.28 and not act_iii_reached
+	var has_finisher_ready: bool = false
+	if is_in_zenkai_state and character_data:
+		var cur_form: String = current_transformation.form_name if current_transformation else ""
+		for p_res in character_data.powers:
+			var p: PowerData = p_res as PowerData
+			if p == null or not p.is_finisher:
+				continue
+			if cur_form != "" and p.forbidden_transformations.has(cur_form):
+				continue
+			if p.unlock_requirement_transformation != "" and current_transformation == null:
+				continue
+			if get_power_cooldown_remaining(p.power_name) <= 0.05:
+				has_finisher_ready = true
+				break
+
+	_zenkai_hud_state_cache["active"] = is_in_zenkai_state
+	_zenkai_hud_state_cache["source"] = zenkai_source
+	_zenkai_hud_state_cache["is_comeback"] = is_comeback_zenkai or zenkai_source == "comeback"
+	_zenkai_hud_state_cache["comeback_remaining_sec"] = comeback_zenkai_timer if is_comeback_zenkai else 0.0
+	_zenkai_hud_state_cache["progress_ratio"] = progress_ratio
+	_zenkai_hud_state_cache["needs_act_iii"] = needs_act_iii
+	_zenkai_hud_state_cache["finisher_hint_vr"] = get_available_zenkai_hint()
+	_zenkai_hud_state_cache["finisher_hint_pc"] = _get_available_zenkai_hint_pc()
+	_zenkai_hud_state_cache["has_finisher_ready"] = has_finisher_ready
+	return _zenkai_hud_state_cache
+
+
+func _on_zenkai_dramatic_trigger(source: String) -> void:
 	_update_aura_visuals()
 	var dd_z: DramaticDirector = DramaticDirector.get_active(get_tree())
-	if dd_z and is_player and dd_z.has_method("show_center_prompt"):
-		dd_z.show_center_prompt("¡HAZ EL REMATE ZENKAI!", "LANZA UN SUPER PARA K.O.", Color(1.0, 0.88, 0.18), 1.20, 3)
 	if dd_z and dd_z.has_method("play_dramatic_zenkai_event"):
 		dd_z.play_dramatic_zenkai_event(self, source)
 	else:
@@ -2657,18 +2875,14 @@ func notify_attack_launched(p_power: Resource) -> void:
 func notify_attack_failed() -> void:
 	is_in_zenkai_state = false
 	is_comeback_zenkai = false
+	comeback_zenkai_timer = 0.0
 	zenkai_source = ""
 	_pending_zenkai_dramatic_source = ""
-	# Penalización severa por fallar el remate en Comeback:
-	# 1. NP cae a la mitad (o un valor mínimo).
-	# 2. Ki cae a 0.
-	# 3. Estado de penalización por 8 segundos.
-	current_np = max(current_np * 0.65, 100.0)
-	current_ki = maxf(current_ki, 15.0)
+	current_ki = maxf(current_ki, 20.0)
 	is_penalized = true
-	penalty_timer = 4.5
+	penalty_timer = 2.5
 	_notify_stats()
-	print("[CharacterInstance] %s: ¡FALLO DE REMATE! Penalizado (4.5s): BP al 65%% y Ki mínimo 15." % character_data.character_name)
+	print("[CharacterInstance] %s: Ventana Comeback Zenkai consumida tras fallo (recuperación breve 2.5s)." % character_data.character_name)
 
 func unlock_transformation(form_name: String) -> void:
 	if not unlocked_transformations.has(form_name):
@@ -2900,11 +3114,22 @@ func get_power_by_name(tech_name: String) -> PowerData:
 	return null
 
 
+func clear_power_cooldowns() -> void:
+	_power_cooldowns.clear()
+	global_super_recovery_timer = 0.0
+
+
 func get_power_cooldown_remaining(power_name: String) -> float:
+	if is_player and CombatPracticeConfig.is_no_power_cooldown():
+		return 0.0
 	return float(_power_cooldowns.get(power_name.to_lower(), 0.0))
 
 
 func start_power_cooldown(tech_name: String) -> void:
+	if is_player and CombatPracticeConfig.is_no_power_cooldown():
+		_power_cooldowns.clear()
+		global_super_recovery_timer = 0.0
+		return
 	var p: PowerData = get_power_by_name(tech_name)
 	var cd: float = float(p.cooldown_sec) if (p and p.get("cooldown_sec") != null) else 7.0
 	if cd > 0.0:
@@ -2948,6 +3173,8 @@ func super_meter_spend(power: Resource) -> float:
 
 
 func super_meter_factor(power: Resource, allow_below: bool) -> float:
+	if is_player and CombatPracticeConfig.is_no_power_cooldown():
+		return 1.0
 	var cfg: KiEconomyConfig = KiEconomyConfig.get_default()
 	var floor_v: float = float(cfg.super_meter_potency_floor)
 	if is_in_zenkai_state and power != null and bool(power.get("is_finisher")):
@@ -2962,6 +3189,8 @@ func super_meter_factor(power: Resource, allow_below: bool) -> float:
 
 
 func consume_super_meter(power: Resource, allow_below: bool) -> float:
+	if is_player and CombatPracticeConfig.is_no_power_cooldown():
+		return 1.0
 	var factor: float = super_meter_factor(power, allow_below)
 	if factor <= 0.0 and not allow_below:
 		return 0.0
@@ -3001,19 +3230,20 @@ func is_power_usable(power: Resource) -> bool:
 	var is_ki_blast: bool = String(power.gesture_trigger).to_lower() == "ki_blast"
 	var opp: Node3D = _get_opponent()
 	var is_counter_clash: bool = opp != null and is_instance_valid(opp) and bool(opp.get("is_in_beam_sequence"))
-	var meter_open: bool = is_ki_blast or is_counter_clash or super_meter_waived or bool(get("is_in_followup_bullet_time")) or (is_in_zenkai_state and bool(power.get("is_finisher"))) or super_meter + 0.01 >= super_meter_threshold(power)
+	var free_practice_powers: bool = is_player and CombatPracticeConfig.is_no_power_cooldown()
+	var meter_open: bool = is_ki_blast or is_counter_clash or free_practice_powers or super_meter_waived or bool(get("is_in_followup_bullet_time")) or (is_in_zenkai_state and bool(power.get("is_finisher"))) or super_meter + 0.01 >= super_meter_threshold(power)
 	if not is_ki_blast and not meter_open:
 		return false
 
-	# Anti-spam: cooldown individual + ventana global post-Súper (3.0s), exento para Ki Blast o contraataque en Beam Clash
-	if not is_ki_blast and not is_counter_clash:
+	# Anti-spam: cooldown individual + ventana global post-Súper (3.0s), exento para Ki Blast, Beam Clash o Práctica Sin Cooldown
+	if not is_ki_blast and not is_counter_clash and not free_practice_powers:
 		if global_super_recovery_timer > 0.0:
 			return false
 		if get_power_cooldown_remaining(power.power_name) > 0.0:
 			return false
 
-	# En Estado Zenkai se exime bloqueo de transformación / acto mínimo para permitir Finisher
-	if is_in_zenkai_state:
+	# En Estado Zenkai o Práctica Sin Cooldown se exime bloqueo de transformación / acto mínimo para probar cualquier técnica
+	if is_in_zenkai_state or free_practice_powers:
 		return true
 
 	# 1. ¿Está desbloqueado o es técnica base?
@@ -3038,6 +3268,9 @@ func get_power_block_reason(power: Resource) -> String:
 	var is_ki_blast: bool = String(power.gesture_trigger).to_lower() == "ki_blast"
 	var opp: Node3D = _get_opponent()
 	var is_counter_clash: bool = opp != null and is_instance_valid(opp) and bool(opp.get("is_in_beam_sequence"))
+	var free_practice_powers: bool = is_player and CombatPracticeConfig.is_no_power_cooldown()
+	if free_practice_powers:
+		return ""
 	if not is_ki_blast and not is_counter_clash and not super_meter_waived and not bool(get("is_in_followup_bullet_time")):
 		if not (is_in_zenkai_state and bool(power.get("is_finisher"))) and super_meter + 0.01 < super_meter_threshold(power):
 			return "⚡ %s se gana peleando (%d/%d)" % [power.power_name, int(super_meter), int(super_meter_threshold(power))]
@@ -3103,8 +3336,9 @@ func get_super_cooldown_slots() -> Array[Dictionary]:
 		var need_meter: float = super_meter_threshold(p)
 		var meter_locked: bool = super_meter + 0.01 < need_meter and not (is_in_zenkai_state and bool(p.get("is_finisher")))
 		var locked: bool = meter_locked or (not is_in_zenkai_state and current_transformation == null and min_ratio > 0.0 and np_ratio < min_ratio)
-		var icon_fn: String = "finisher_lv2.png" if bool(p.get("is_finisher")) else "icon_burst.png"
-		if "kamehameha" in String(p.power_name).to_lower() or "galick" in String(p.power_name).to_lower():
+		var is_fin: bool = bool(p.get("is_finisher"))
+		var icon_fn: String = "finisher_lv2.png" if is_fin else "icon_burst.png"
+		if not is_fin and ("kamehameha" in String(p.power_name).to_lower() or "galick" in String(p.power_name).to_lower()):
 			icon_fn = "icon_ki_blast.png"
 		slots.append({
 			"name": String(p.power_name),
@@ -3112,6 +3346,7 @@ func get_super_cooldown_slots() -> Array[Dictionary]:
 			"cd": rem_cd,
 			"ready": rem_cd <= 0.05 and not locked,
 			"locked": locked,
+			"is_finisher": is_fin,
 			"meter": super_meter,
 			"meter_need": need_meter,
 			"icon": icon_fn
@@ -3141,10 +3376,10 @@ func get_super_cooldowns_hud_text() -> String:
 	return joined
 
 func execute_finisher_hit(power: Resource) -> void:
-	if power and power.is_finisher:
+	if can_power_trigger_zenkai_ko(power):
 		var opp: Node3D = _get_opponent()
 		var p_name: String = power.power_name if "power_name" in power else "Finisher"
-		trigger_zenkai_match_finish(self, opp, p_name)
+		trigger_zenkai_match_finish(self, opp, get_zenkai_finisher_banner_title(p_name))
 
 
 func trigger_zenkai_match_finish(winner: Node3D, loser: Node3D, tech_name: String) -> void:
@@ -3476,6 +3711,8 @@ func _update_aura_visuals(delta: float = 0.0) -> void:
 	elif ki_ratio <= 0.20:
 		var low_factor: float = clampf(ki_ratio / 0.20, 0.0, 1.0)
 		target_scale *= lerpf(0.55, 0.85, low_factor)
+	if is_player:
+		target_scale = minf(target_scale, 1.35)
 
 	aura_node.scale = Vector3.ONE * target_scale
 
@@ -3530,6 +3767,13 @@ func _update_aura_visuals(delta: float = 0.0) -> void:
 	var fp_clear: float = clampf(aura_fp_center_clear, 0.0, 1.0)
 	var flame_mult: float = clampf(aura_flame_alpha_mult, 0.0, 1.0)
 	var bolt_mult: float = clampf(aura_lightning_alpha_mult, 0.0, 1.0)
+	var fp_beam_suppress: bool = is_player and (is_firing_beam or is_in_beam_sequence)
+	if fp_beam_suppress:
+		op_mult *= 0.25
+		flame_mult *= 0.20
+		bolt_mult = 0.0
+	elif is_player:
+		bolt_mult *= 0.45
 
 	if is_instance_valid(aura_mesh_ref) and aura_mesh_ref.material_override is ShaderMaterial:
 		var smat := aura_mesh_ref.material_override as ShaderMaterial
@@ -3578,7 +3822,7 @@ func _update_aura_visuals(delta: float = 0.0) -> void:
 			fmat.set_shader_parameter("fp_center_clear", fp_clear)
 
 	if is_instance_valid(aura_charge_spikes_ref):
-		aura_charge_spikes_ref.emitting = flame_mult > 0.005 and (is_charging_ki or is_flying_to_opponent or is_in_furia or is_in_zenkai_state or current_transformation != null)
+		aura_charge_spikes_ref.emitting = (not fp_beam_suppress) and flame_mult > 0.005 and (is_charging_ki or is_flying_to_opponent or is_in_furia or is_in_zenkai_state or current_transformation != null)
 		aura_charge_spikes_ref.color = Color(target_color.r, target_color.g, target_color.b, clampf(active_alpha * 0.85, 0.20, 0.95))
 		if aura_charge_spikes_ref.mesh and aura_charge_spikes_ref.mesh.material is ShaderMaterial:
 			var spmat := aura_charge_spikes_ref.mesh.material as ShaderMaterial
@@ -3595,7 +3839,7 @@ func _update_aura_visuals(delta: float = 0.0) -> void:
 		bolt_tint = Color(1.0, 0.90, 0.42, 0.95)
 
 	if is_instance_valid(aura_lightning_ref):
-		aura_lightning_ref.emitting = bolt_mult > 0.005 and has_lightning and (is_charging_ki or current_transformation != null or is_in_furia or is_in_zenkai_state)
+		aura_lightning_ref.emitting = (not fp_beam_suppress) and bolt_mult > 0.005 and has_lightning and (is_charging_ki or current_transformation != null or is_in_furia or is_in_zenkai_state)
 		aura_lightning_ref.color = bolt_tint
 		if aura_lightning_ref.mesh and aura_lightning_ref.mesh.material is StandardMaterial3D:
 			var bmat := aura_lightning_ref.mesh.material as StandardMaterial3D
@@ -3623,7 +3867,8 @@ func _update_aura_visuals(delta: float = 0.0) -> void:
 			light_energy = lerpf(0.3, 1.0, ki_ratio / 0.20)
 		if is_charging_ki:
 			light_energy += 1.2
-		aura_light_ref.light_energy = clampf(light_energy, 0.3, 4.5)
+		var max_light: float = 1.6 if fp_beam_suppress else (2.2 if is_player else 4.5)
+		aura_light_ref.light_energy = clampf(light_energy, 0.3, max_light)
 		aura_light_ref.omni_range = lerpf(2.2, max_form_range, bp_ratio)
 
 func _notify_stats() -> void:
@@ -4505,15 +4750,66 @@ static func build_ki_blast_launch_impulse(hit_dir: Vector3, effective_ratio: flo
 	return clamp_launch_angle_diagonal(h_dir * horiz + Vector3.UP * vert, 28.0, h_dir)
 
 
-static func build_hammer_launch_impulse(fwd_dir: Vector3, final_speed: float, height_above_ground: float) -> Vector3:
+static func build_hammer_launch_impulse(fwd_dir: Vector3, final_speed: float, _height_above_ground: float) -> Vector3:
 	var h_fwd := Vector3(fwd_dir.x, 0.0, fwd_dir.z)
 	h_fwd = h_fwd.normalized() if h_fwd.length_squared() > 0.0001 else Vector3.FORWARD
 	var spd: float = clampf(final_speed, 24.0, 40.0)
-	if height_above_ground <= 2.5:
-		var rebound_dir: Vector3 = (h_fwd * 3.1 + Vector3.UP * 1.15).normalized()
-		return clamp_launch_angle_diagonal(rebound_dir * spd, 28.0, h_fwd)
 	var smash_dir: Vector3 = (h_fwd * 2.9 + Vector3.DOWN * 1.8).normalized()
-	return clamp_launch_angle_diagonal(smash_dir * spd, 28.0, h_fwd)
+	return clamp_launch_angle_diagonal(smash_dir * spd, 32.0, h_fwd)
+
+
+static func build_directional_launch_impulse(attack_dir: Vector3, speed: float, fallback_fwd: Vector3 = Vector3.FORWARD) -> Vector3:
+	var dir_n: Vector3 = attack_dir.normalized() if attack_dir.length_squared() > 0.0001 else fallback_fwd
+	if dir_n.length_squared() <= 0.0001:
+		dir_n = Vector3.FORWARD
+	var h_fb := Vector3(dir_n.x, 0.0, dir_n.z)
+	if h_fb.length_squared() <= 0.0001:
+		h_fb = Vector3(fallback_fwd.x, 0.0, fallback_fwd.z)
+	h_fb = h_fb.normalized() if h_fb.length_squared() > 0.0001 else Vector3.FORWARD
+	var max_pitch: float = 18.0 if dir_n.y > 0.0 else 38.0
+	var out_imp: Vector3 = clamp_launch_angle_diagonal(dir_n * speed, max_pitch, h_fb)
+	if out_imp.y > 5.5:
+		out_imp.y = 5.5
+	return out_imp
+
+
+func is_pinned_by_crash() -> bool:
+	return (
+		vulnerability_state == VulnerabilityState.CRASHED_STAMPED
+		or is_defenseless_crash
+		or wall_stick_timer > 0.0
+		or ground_crater_stun_timer > 0.0
+	)
+
+
+func apply_super_ground_slam(h_dir: Vector3, impact_speed: float, attacker_node: Node3D = null) -> void:
+	if is_match_over:
+		return
+	var mover: Node3D = (get_parent() as Node3D) if (is_player and get_parent() is Node3D) else self
+	var cur_p: Vector3 = mover.global_position
+	var g_h: float = get_ground_elevation(cur_p)
+	mover.global_position = Vector3(cur_p.x, g_h, cur_p.z)
+	is_ballistic_launch = false
+	ballistic_elapsed = 0.0
+	air_juggle_suspend_timer = 0.0
+
+	var slam_spd: float = clampf(impact_speed, 10.0, 26.0)
+	if not is_pinned_by_crash():
+		_on_ground_crash_impact(slam_spd, mover.global_position, g_h)
+		if attacker_node and is_instance_valid(attacker_node) and vulnerability_state != VulnerabilityState.CRASHED_STAMPED:
+			enter_crashed_stamped(attacker_node, clampf(slam_spd / 12.0, 1.0, 1.8))
+	else:
+		_spawn_ground_crash_vfx(Vector3(cur_p.x, g_h + 0.05, cur_p.z), g_h > 0.2)
+
+	var horiz: Vector3 = Vector3(h_dir.x, 0.0, h_dir.z)
+	if horiz.length_squared() > 0.001 and not is_ragdoll_active:
+		velocity = horiz.normalized() * clampf(slam_spd * 0.35, 3.0, 7.5)
+		velocity.y = 0.0
+		is_knocked_back = true
+		knockback_drag = 32.0
+	else:
+		velocity = Vector3.ZERO
+		is_knocked_back = false
 
 
 static func clamp_launch_angle_diagonal(impulse: Vector3, max_pitch_deg: float = 32.0, fallback_fwd: Vector3 = Vector3.FORWARD) -> Vector3:
@@ -4620,12 +4916,15 @@ func apply_renzoku_knockdown(attacker_node: Node3D, impact_dir: Vector3) -> void
 
 
 func apply_knockback(dir: Vector3, force: float, air_drag_override: float = 2.6) -> void:
+	if is_pinned_by_crash():
+		return
 	var horiz_dir = Vector3(dir.x, 0.0, dir.z).normalized()
 	if horiz_dir.length_squared() < 0.01:
 		horiz_dir = -global_transform.basis.z
 	var controlled_force = clampf(force, 1.5, 42.0)
-	# Ligera sustentación en impactos fuertes (>= 9 m/s) para deslizarse por el aire y activar Air Brake
-	var vert_comp = clampf(dir.y, -1.0, 1.0) if abs(dir.y) > 0.35 else (0.14 if controlled_force >= 9.0 else 0.0)
+	var vert_comp: float = 0.0
+	if not is_ballistic_launch:
+		vert_comp = clampf(dir.y, -1.0, 1.0) if abs(dir.y) > 0.35 else (0.14 if controlled_force >= 9.0 else 0.0)
 	var impulse = (horiz_dir + Vector3.UP * vert_comp).normalized() * controlled_force
 	is_ballistic_launch = false
 	ballistic_elapsed = 0.0
@@ -4790,6 +5089,16 @@ func complete_air_brake() -> void:
 
 ## Determina la cota del suelo según si el personaje está sobre el ring de piedra o en la llanura exterior
 func get_ground_elevation(world_pos: Vector3) -> float:
+	if not _kami_stage_checked and is_inside_tree():
+		var sc: Node = owner if owner else (get_tree().current_scene if get_tree() else null)
+		if sc:
+			_cached_kami_stage = sc.get_node_or_null("KamiLookoutStage")
+			_kami_stage_checked = true
+	if _cached_kami_stage and is_instance_valid(_cached_kami_stage):
+		var rad: float = float(_cached_kami_stage.get("platform_radius")) if _cached_kami_stage.get("platform_radius") != null else 83.0
+		var surf_y: float = float(_cached_kami_stage.get("floor_surface_y")) if _cached_kami_stage.get("floor_surface_y") != null else 0.50
+		if Vector2(world_pos.x, world_pos.z).length() <= rad:
+			return surf_y
 	var on_stone_ring = abs(world_pos.x) <= RING_HALF_SIZE and abs(world_pos.z) <= RING_HALF_SIZE
 	return 0.5 if on_stone_ring else 0.0
 
@@ -5093,9 +5402,19 @@ func start_ragdoll(impulse: Vector3 = Vector3.ZERO) -> void:
 		if horiz_imp.length() > 14.0:
 			horiz_imp = horiz_imp.normalized() * 14.0
 		var ground_now: float = get_ground_elevation(global_position)
-		var init_vy: float = clampf(impulse.y * 0.35, -14.0, 5.0)
-		if global_position.y <= ground_now + 0.15 and init_vy <= 0.5:
-			init_vy = 2.8
+		if global_position.y <= ground_now + 0.15:
+			global_position.y = ground_now
+			_ko_fall_velocity = Vector3.ZERO
+			_ko_fall_landed = true
+			if _ko_fall_tween and is_instance_valid(_ko_fall_tween):
+				_ko_fall_tween.kill()
+			if body_mesh_instance and is_instance_valid(body_mesh_instance):
+				_ko_fall_tween = create_tween().set_parallel(true)
+				_ko_fall_tween.set_ignore_time_scale(true)
+				_ko_fall_tween.tween_property(body_mesh_instance, "rotation:x", deg_to_rad(-86.0), 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+				_ko_fall_tween.tween_property(body_mesh_instance, "position:y", 0.14, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			return
+		var init_vy: float = clampf(impulse.y * 0.35, -14.0, 3.0)
 		_ko_fall_velocity = Vector3(horiz_imp.x, init_vy, horiz_imp.z)
 		if _ko_fall_tween and is_instance_valid(_ko_fall_tween):
 			_ko_fall_tween.kill()
@@ -5372,7 +5691,9 @@ func _start_melee_bullet_time(opponent: Node3D) -> void:
 		cam_fwd_xz.y = 0.0
 		cam_fwd_xz = cam_fwd_xz.normalized() if cam_fwd_xz.length_squared() > 0.001 else Vector3.FORWARD
 		var p_floor_y: float = p_origin.global_position.y if p_origin else p_node.global_position.y
-		ai_node.global_position = Vector3(p_cam.global_position.x, p_floor_y, p_cam.global_position.z) + cam_fwd_xz * 0.85
+		var ai_dest: Vector3 = Vector3(p_cam.global_position.x, p_floor_y, p_cam.global_position.z) + cam_fwd_xz * 0.85
+		ai_dest.y = maxf(ai_dest.y, get_ground_elevation(ai_dest))
+		ai_node.global_position = ai_dest
 		_clamp_to_arena(ai_node)
 		# Punto 7: Girar instantáneamente a la IA para mirar cara a cara al jugador desde el frame 0
 		var face_dx: float = p_cam.global_position.x - ai_node.global_position.x
@@ -5588,12 +5909,10 @@ func apply_meteor_crater_setup(victim: Node3D, crater_pos: Vector3) -> void:
 		KiSmokeFX.spawn_smoke_screen(get_tree(), ground_pt + Vector3(0.0, 0.5, 0.0), 3.5, 1.7)
 	_spawn_melee_shockwave(ground_pt + Vector3(0.0, 0.35, 0.0))
 
-	_log_combat_event("🔥 ¡RIVAL EN EL CRÁTER! ¡REMÁTALO CON UN SUPER ATAQUE! (+35% carga)", "success")
+	_log_combat_event("🔥 ¡RIVAL EN EL CRÁTER! ¡REMÁTALO CON TU FINISHER O REMATE ZENKAI! (+35% carga)", "success")
 	var gss = _get_gesture_tree()
 	if gss and gss.has_signal("phase_changed"):
 		gss.emit_signal("phase_changed", "🔥 ¡RIVAL EN EL CRÁTER! ¡LANZA TU SUPER!")
-	if is_in_zenkai_state and not is_match_over:
-		trigger_zenkai_match_finish(self, victim, "Caída del Meteoro Zenkai")
 
 
 ## Ejecuta el demoledor Martillazo de Dragon Ball Z como Finisher de corte en Bullet-Time
@@ -5677,25 +5996,27 @@ func _execute_hammer_strike_finisher(opponent: Node3D, swing_velocity: float, re
 	var opp_pos_cur: Vector3 = opponent.get_parent().global_position if (opponent.get("is_player") and opponent.get_parent() is Node3D) else opponent.global_position
 	var ground_h: float = get_ground_elevation(opp_pos_cur)
 	var height_above_ground: float = opp_pos_cur.y - ground_h
-	var final_impulse: Vector3 = build_hammer_launch_impulse(fwd, final_speed, height_above_ground)
-	if height_above_ground <= 2.5:
-		_spawn_ground_crash_vfx(Vector3(opp_pos_cur.x, ground_h + 0.05, opp_pos_cur.z), false)
-	if opponent.get("is_player") and opponent.get_parent() is Node3D:
-		var p_orig_hm: Node3D = opponent.get_parent()
-		p_orig_hm.global_position.y = maxf(p_orig_hm.global_position.y, ground_h + 0.35)
-	else:
-		opponent.global_position.y = maxf(opp_pos_cur.y, ground_h + 0.95)
+	var opp_pinned: bool = opponent.has_method("is_pinned_by_crash") and opponent.is_pinned_by_crash()
 	if opponent.has_method("set"):
 		opponent.set("is_in_bullet_time", false)
-	if opponent.has_method("launch_ballistic"):
-		opponent.launch_ballistic(final_impulse, 1.35, 14.0)
+	if opp_pinned:
+		_spawn_ground_crash_vfx(Vector3(opp_pos_cur.x, maxf(opp_pos_cur.y, ground_h + 0.05), opp_pos_cur.z), false)
+		opponent.set("velocity", Vector3.ZERO)
+		opponent.set("is_knocked_back", false)
+		opponent.set("is_ballistic_launch", false)
+	elif height_above_ground <= SUPER_GROUND_SLAM_HEIGHT and opponent.has_method("apply_super_ground_slam"):
+		opponent.apply_super_ground_slam(fwd, final_speed * 0.65, self)
 	else:
-		opponent.set("knockback_drag", 9.0)
-		opponent.set("velocity", final_impulse)
-		opponent.set("is_knocked_back", true)
-		opponent.set("is_ballistic_launch", true)
-	if bool(opponent.get("is_player")) and opponent.has_method("begin_air_brake"):
-		opponent.begin_air_brake(final_impulse.length(), direct_damage, bp_atk, 9.0)
+		var final_impulse: Vector3 = build_hammer_launch_impulse(fwd, final_speed, height_above_ground)
+		if opponent.has_method("launch_ballistic"):
+			opponent.launch_ballistic(final_impulse, 1.35, 14.5)
+		else:
+			opponent.set("knockback_drag", 9.0)
+			opponent.set("velocity", final_impulse)
+			opponent.set("is_knocked_back", true)
+			opponent.set("is_ballistic_launch", true)
+		if bool(opponent.get("is_player")) and opponent.has_method("begin_air_brake"):
+			opponent.begin_air_brake(final_impulse.length(), direct_damage, bp_atk, 9.0)
 
 	is_in_bullet_time = false
 	is_in_followup_bullet_time = false
@@ -5707,13 +6028,7 @@ func _execute_hammer_strike_finisher(opponent: Node3D, swing_velocity: float, re
 	print("[HammerFinisher] Martillazo al suelo conectado: daño=%.0f NP, vel=%.1f m/s." % [direct_damage, final_speed])
 	_check_transformation_unlocks()
 
-	# Si el atacante estaba en Estado Zenkai, el Martillazo conectado cierra el combate; si no, activa secuencia / Rebote Z
-	if is_in_zenkai_state and not is_match_over:
-		var gss_z = _get_gesture_tree()
-		if gss_z and gss_z.has_signal("phase_changed"):
-			gss_z.emit_signal("phase_changed", "¡FASE LIBRE! (MARTILLAZO ZENKAI)")
-		trigger_zenkai_match_finish(self, opponent, "Martillazo Zenkai")
-	elif not is_match_over:
+	if not is_match_over:
 		var opp_already_crashed: bool = bool(opponent.get("is_defenseless_crash"))
 		_start_followup_controller(opponent, 1.45, "hammer_strike", not opp_already_crashed)
 
@@ -5797,28 +6112,39 @@ func _execute_charged_v3_or_ki_break_finisher(opponent: Node3D, mode: String, sw
 		opponent.set("is_in_bullet_time", false)
 	active_target_dome = null
 
-	if not opp_is_player:
-		var g_v3: float = get_ground_elevation(opponent.global_position)
-		opponent.global_position.y = maxf(opponent.global_position.y, g_v3 + 0.85)
-
-	if opponent.has_method("launch_ballistic"):
-		opponent.launch_ballistic(final_impulse, 1.18, 10.5)
+	var opp_v3_pos: Vector3 = opponent.get_parent().global_position if (opp_is_player and opponent.get_parent() is Node3D) else opponent.global_position
+	var g_v3: float = get_ground_elevation(opp_v3_pos)
+	var h_above_v3: float = opp_v3_pos.y - g_v3
+	var opp_v3_pinned: bool = opponent.has_method("is_pinned_by_crash") and opponent.is_pinned_by_crash()
+	if opp_v3_pinned:
+		opponent.set("velocity", Vector3.ZERO)
+		opponent.set("is_knocked_back", false)
+		opponent.set("is_ballistic_launch", false)
+	elif h_above_v3 <= SUPER_GROUND_SLAM_HEIGHT and launch_dir.y <= -0.15 and opponent.has_method("apply_super_ground_slam"):
+		opponent.apply_super_ground_slam(h_dir_v3, final_speed * 0.65, self)
 	else:
-		opponent.set("knockback_drag", 12.0)
-		opponent.set("velocity", final_impulse)
-		opponent.set("is_knocked_back", true)
-	if opp_is_player and opponent.has_method("begin_air_brake"):
-		opponent.begin_air_brake(final_speed, 550.0, bp_atk, 12.0)
+		var directional_imp: Vector3 = final_impulse
+		if not is_upward_diag and launch_vector.length_squared() > 0.1:
+			directional_imp = build_directional_launch_impulse(launch_dir, final_speed, h_dir_v3)
+		elif not is_upward_diag:
+			directional_imp = build_directional_launch_impulse(h_dir_v3 + Vector3.UP * 0.12, final_speed, h_dir_v3)
+		if is_upward_diag and not opp_is_player:
+			opponent.global_position.y = maxf(opponent.global_position.y, g_v3 + 0.35)
+		if opponent.has_method("launch_ballistic"):
+			opponent.launch_ballistic(directional_imp, 1.22, 13.5)
+		else:
+			opponent.set("knockback_drag", 12.0)
+			opponent.set("velocity", directional_imp)
+			opponent.set("is_knocked_back", true)
+		if opp_is_player and opponent.has_method("begin_air_brake"):
+			opponent.begin_air_brake(directional_imp.length(), 550.0, bp_atk, 12.0)
 
 	_log_combat_event("💥 ¡GOLPE LANZADOR (%s)! Rival expulsado a %.1f m/s." % [mode_tag, final_speed], "success")
 	var gss = _get_gesture_tree()
 	if gss and gss.has_signal("phase_changed"):
 		gss.emit_signal("phase_changed", "¡FASE LIBRE! (%s)" % mode_tag)
 
-	# Zenkai K.O. solo por remates claros (V3), nunca por Parry suelto ni por simple falta de Ki (ki_break_launch)
-	if is_in_zenkai_state and not is_match_over and mode != "sim_parry_launch" and mode != "ki_break_launch":
-		trigger_zenkai_match_finish(self, opponent, "Remate Zenkai (%s)" % mode_tag)
-	elif not is_match_over:
+	if not is_match_over:
 		var s_f: float = 1.35 if is_upward_diag else 1.20
 		_start_followup_controller(opponent, s_f, mode_tag, true)
 
@@ -5942,22 +6268,28 @@ func _launch_and_start_followup(opponent: Node3D, launch_vector: Vector3, strike
 		vert_speed = minf(vert_speed, 10.0)
 	var final_impulse: Vector3 = clamp_launch_angle_diagonal(h_dir * horiz_speed + Vector3.UP * vert_speed, 28.0, h_dir)
 
-	var ground_h = get_ground_elevation(opponent.global_position)
-	if opponent.get("is_player"):
-		var p_orig = opponent.get_parent()
-		if p_orig is Node3D:
-			p_orig.global_position.y = maxf(p_orig.global_position.y, ground_h)
+	var opp_fu_pos: Vector3 = opponent.get_parent().global_position if (bool(opponent.get("is_player")) and opponent.get_parent() is Node3D) else opponent.global_position
+	var ground_h: float = get_ground_elevation(opp_fu_pos)
+	var h_above_fu: float = opp_fu_pos.y - ground_h
+	var opp_fu_pinned: bool = opponent.has_method("is_pinned_by_crash") and opponent.is_pinned_by_crash()
+	if opp_fu_pinned:
+		opponent.set("velocity", Vector3.ZERO)
+		opponent.set("is_knocked_back", false)
+		opponent.set("is_ballistic_launch", false)
+	elif h_above_fu <= SUPER_GROUND_SLAM_HEIGHT and launch_vector.y <= -0.15 and opponent.has_method("apply_super_ground_slam"):
+		opponent.apply_super_ground_slam(h_dir, final_impulse.length() * 0.65, self)
 	else:
-		opponent.global_position.y = maxf(opponent.global_position.y, ground_h + 0.85)
+		var fu_imp: Vector3 = final_impulse
+		if launch_vector.length_squared() > 0.1 and launch_vector.y <= 0.25:
+			fu_imp = build_directional_launch_impulse(launch_vector, final_impulse.length(), h_dir)
+		if opponent.has_method("launch_ballistic"):
+			opponent.launch_ballistic(fu_imp, 1.22, 13.5)
+		else:
+			opponent.set("knockback_drag", 12.0)
+			opponent.set("velocity", fu_imp)
+			opponent.set("is_knocked_back", true)
 
-	if opponent.has_method("launch_ballistic"):
-		opponent.launch_ballistic(final_impulse, 1.18, 10.5)
-	else:
-		opponent.set("knockback_drag", 12.0)
-		opponent.set("velocity", final_impulse)
-		opponent.set("is_knocked_back", true)
-
-	_start_followup_controller(opponent, maxf(strike_factor, ratio_bp), reason, true)
+	_start_followup_controller(opponent, maxf(strike_factor, ratio_bp), reason, not opp_fu_pinned)
 
 
 func _start_followup_controller(opponent: Node3D, strike_factor: float = 1.0, reason: String = "", award_launch_bonus: bool = true) -> void:

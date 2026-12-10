@@ -316,6 +316,8 @@ func _get_comparative_bp_line() -> String:
 
 func _ax_pressed_now() -> bool:
 	_resolve_desktop_sim()
+	if DesktopXRSimulator.is_manual_free_aim_active():
+		return Input.is_key_pressed(KEY_T)
 	var pressed: bool = false
 	if left_controller and is_instance_valid(left_controller):
 		pressed = pressed or XRInputUtil.button_pressed(left_controller, &"ax_button", _desktop_sim, left_controller)

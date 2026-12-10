@@ -19,13 +19,13 @@ if ($ZenkaiTest -or $ZenkaiExplosion -or $ZenkaiMeteor) {
     & $godot --xr-mode off --path $project --resolution $Resolution $sceneArg -- $zFlag
 } elseif ($Arena -or $Play) {
     Write-Host "[DBZVR] PC Play/Test — Arena de Combate (Desktop $Resolution, --xr-mode off)..." -ForegroundColor Cyan
-    Write-Host "  Controles: Tab=mouse | WASD=mover | Ctrl+WASD=Shunkan | V=melee | G=guardia | Z=Z-Vanish | Esc/P=menu" -ForegroundColor Gray
-    Write-Host "  Click I/D=Ki Blast | R=recarga | 1-4+Space=supers | H=determinacion | X=airbrake | B=hammer | N=hold rayo | F1=HUD" -ForegroundColor Gray
+    Write-Host "  Controles: Mouse=mira (sin auto-aim) | WASD=mover | Space/C=subir/bajar | Shift+WASD=Vanish | Ctrl=Bloqueo X | Q/E=Desvio" -ForegroundColor Gray
+    Write-Host "  LMB/RMB=Ki Blast / Brazos Melee | 1-5=Mantener cargar/Soltar lanzar | R=Ki | Z/X=Transf +/- | T=Scan | F=Melee/Zenkai | F1=HUD" -ForegroundColor Gray
     Write-Host "  (zenkai_showcase es solo VFX/calibracion; combate = -Arena / -Play)" -ForegroundColor DarkYellow
     & $godot --xr-mode off --path $project --resolution $Resolution
 } elseif ($Kami) {
     Write-Host "[DBZVR] PC Play/Test — Palacio de Kami (Zenkai 10_map, Desktop $Resolution, --xr-mode off)..." -ForegroundColor Cyan
-    Write-Host "  Controles: Tab=mouse | WASD=mover | Ctrl+WASD=Shunkan | V=melee | G=guardia | Z=Z-Vanish | Esc/P=menu" -ForegroundColor Gray
+    Write-Host "  Controles: Mouse=mira (sin auto-aim) | WASD=mover | Space/C=subir/bajar | Shift+WASD=Vanish | Ctrl=Bloqueo X | Q/E=Desvio" -ForegroundColor Gray
     & $godot --xr-mode off --path $project --resolution $Resolution "res://kami_lookout_arena.tscn"
 } elseif ($MeleeHud) {
     Write-Host "[DBZVR] Abriendo Selector Interactivo de HUD Melee ($Resolution)..." -ForegroundColor Cyan

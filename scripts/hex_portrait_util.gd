@@ -8,6 +8,8 @@ const ZENKAI_UI_DIR: String = "res://assets/ui_zenkai/"
 static func resolve_path(char_name: String, form_name: String = "") -> String:
 	var cn: String = char_name.to_lower()
 	var fn: String = form_name.to_lower()
+	if "raditz" in cn:
+		return ZENKAI_UI_DIR + "hex_raditz_base.png"
 	if "vegeta" in cn:
 		if "ego" in fn or "ue" in fn:
 			return ZENKAI_UI_DIR + "hex_vegeta_ue.png"

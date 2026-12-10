@@ -8,7 +8,8 @@ const KAMI_COLLIDERS_PATH: String = "res://assets/stages/kami_lookout/kami_colli
 @export var model_y_offset: float = 0.0
 @export var platform_radius: float = 83.0
 @export var floor_surface_y: float = 0.50
-@export var floor_albedo_tint: Color = Color(0.84, 0.84, 0.82, 1.0)
+@export var floor_albedo_tint: Color = Color(0.56, 0.57, 0.55, 1.0)
+@export var palace_albedo_tint: Color = Color(0.76, 0.77, 0.75, 1.0)
 
 const ALPHA_CUTOUT_MATS: PackedStringArray = [
 	"acdbMaterial122",
@@ -74,15 +75,18 @@ func _configure_visual_materials(root: Node) -> void:
 							if _matches_any(mname, SKY_CLOUD_ALPHA_MATS):
 								bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 						else:
-							bm.roughness = 0.96
+							bm.roughness = 0.98
 							bm.metallic = 0.0
-							bm.metallic_specular = 0.05
+							bm.metallic_specular = 0.0
 							if _is_alpha_cutout_material(mname, mname_l, bm):
 								bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 								bm.alpha_scissor_threshold = 0.45
 								bm.cull_mode = BaseMaterial3D.CULL_DISABLED
 							elif _matches_any_lower(mname_l, FLOOR_MAT_HINTS):
+								bm.roughness = 1.0
 								bm.albedo_color = floor_albedo_tint
+							else:
+								bm.albedo_color = palace_albedo_tint
 						mi.set_surface_override_material(surf_idx, bm)
 		_configure_visual_materials(child)
 

@@ -29,6 +29,7 @@ var base_damage: float = 1800.0
 var tier: int = 3
 var is_orb_super: bool = false
 var is_genkidama: bool = false
+var is_zenkai_finisher_shot: bool = false
 var origin_override: Vector3 = Vector3.ZERO
 var genkidama_charge_ratio: float = 1.0
 var defender_is_defenseless: bool = false
@@ -241,6 +242,11 @@ func setup(
 	var p_low: String = power_name.to_lower()
 	is_genkidama = "genkidama" in p_low
 	is_orb_super = ("big bang" in p_low) or is_genkidama
+	is_zenkai_finisher_shot = (
+		attacker != null and is_instance_valid(attacker)
+		and attacker.has_method("can_power_name_trigger_zenkai_ko")
+		and bool(attacker.can_power_name_trigger_zenkai_ko(power_name))
+	)
 	origin_override = p_origin_override
 	genkidama_charge_ratio = clampf(p_charge_ratio, 0.50, 1.0)
 	if is_genkidama:
@@ -295,10 +301,12 @@ func setup(
 		var dot_def: float = fired_aim_dir.dot(to_def_dir)
 		var closest_pt: Vector3 = start_pos + fired_aim_dir * (dist_to_def * maxf(dot_def, 0.0))
 		var perp_dist: float = closest_pt.distance_to(def_pos)
-		var hit_radius: float = maxf(1.35, dist_to_def * 0.085)
-		if dot_def > 0.25 and (perp_dist <= hit_radius or dot_def >= 0.985):
+		var strict_pc_aim: bool = bool(attacker and is_instance_valid(attacker) and attacker.get("is_player")) and DesktopXRSimulator.is_manual_free_aim_active()
+		var hit_radius: float = 0.85 if strict_pc_aim else maxf(1.35, dist_to_def * 0.085)
+		var aim_hits: bool = (dot_def > 0.25 and perp_dist <= hit_radius) if strict_pc_aim else (dot_def > 0.25 and (perp_dist <= hit_radius or dot_def >= 0.985))
+		if aim_hits:
 			is_aimed_miss = false
-			target_pos = def_pos.lerp(closest_pt, 0.25)
+			target_pos = closest_pt if strict_pc_aim else def_pos.lerp(closest_pt, 0.25)
 			fired_aim_dir = (target_pos - start_pos).normalized()
 		else:
 			is_aimed_miss = true
@@ -312,6 +320,15 @@ func setup(
 		fired_aim_dir = to_def_dir
 
 	beam_dir = (target_pos - start_pos).normalized()
+	if not is_genkidama and attacker and is_instance_valid(attacker) and bool(attacker.get("is_player")):
+		var atk_cam: Camera3D = _get_active_camera()
+		if atk_cam and is_instance_valid(atk_cam):
+			var dist_cam: float = start_pos.distance_to(atk_cam.global_position)
+			var max_push: float = maxf(start_pos.distance_to(target_pos) - 0.8, 0.0)
+			if dist_cam < 0.95 and max_push > 0.25:
+				var safe_origin: Vector3 = atk_cam.global_position + beam_dir * minf(0.95, max_push) - Vector3(0.0, 0.12, 0.0)
+				start_pos = safe_origin
+				beam_dir = (target_pos - start_pos).normalized()
 	current_head_pos = start_pos
 	prev_head_pos = start_pos
 
@@ -328,8 +345,16 @@ func setup(
 		Engine.time_scale = 0.42
 	else:
 		var is_player_def: bool = defender != null and is_instance_valid(defender) and bool(defender.get("is_player"))
-		_reading_pause_timer = 1.0 if is_player_def else 0.0
+		_reading_pause_timer = CombatPracticeConfig.scale_intro_pause(1.0) if is_player_def else 0.0
 		Engine.time_scale = 0.05 if _reading_pause_timer > 0.0 else 0.11
+		if is_player_def:
+			var dd_sb: DramaticDirector = DramaticDirector.get_active(get_tree()) if is_inside_tree() else null
+			if dd_sb and dd_sb.has_method("show_center_prompt"):
+				if is_zenkai_finisher_shot:
+					dd_sb.show_center_prompt("☠️ ¡FINISHER ZENKAI: %s!" % power_name.to_upper(), "¡IMPACTO = K.O.! ESQUIVA, DESVÍA O CHOCA", Color(1.0, 0.14, 0.22), maxf(_reading_pause_timer, 1.2), 4)
+				else:
+					var sub_sb: String = "PREPÁRATE PARA DEFENDER (Z-VANISH / FORCEJEO)" if is_genkidama else "PREPÁRATE PARA DEFENDER (Z-VANISH / DESVÍO / CHOQUE)"
+					dd_sb.show_center_prompt("¡SÚPER PODER ENTRANTE: %s!" % power_name.to_upper(), sub_sb, Color(1.0, 0.35, 0.22), maxf(_reading_pause_timer, 1.0), 3)
 
 	_build_visual_beam()
 	_build_reticle_and_hud()
@@ -356,7 +381,7 @@ func _process(delta: float) -> void:
 			if _reading_pause_timer <= 0.0 and not is_aimed_miss:
 				Engine.time_scale = 0.11
 		else:
-			time_left -= real_delta
+			time_left -= CombatPracticeConfig.scale_combat_dt(real_delta)
 
 		# Anclar el origen del rayo en tiempo real a las manos del atacante (Genkidama desciende desde el cielo)
 		if not (is_genkidama and origin_override != Vector3.ZERO):
@@ -367,7 +392,8 @@ func _process(delta: float) -> void:
 			var def_now: Vector3 = _get_defender_target_position()
 			var d_now: float = start_pos.distance_to(def_now)
 			var aimed_pt: Vector3 = start_pos + fired_aim_dir * d_now
-			target_pos = def_now.lerp(aimed_pt, 0.30)
+			var strict_pc_track: bool = bool(attacker and is_instance_valid(attacker) and attacker.get("is_player")) and DesktopXRSimulator.is_manual_free_aim_active()
+			target_pos = aimed_pt if strict_pc_track else def_now.lerp(aimed_pt, 0.30)
 		beam_dir = (target_pos - start_pos).normalized()
 
 		# Avance continuo desde que sale de las manos del atacante (0% -> 88% en Bullet-Time, 88% -> 100% impacto)
@@ -518,6 +544,9 @@ var ai_planned_action: String = "clash"
 var ai_action_time: float = 0.8
 
 func _plan_ai_defense_reaction() -> void:
+	if CombatPracticeConfig.is_dummy_opponent():
+		ai_planned_action = "hit"
+		return
 	var ai_ki = defender.get("current_ki") if defender and defender.get("current_ki") != null else 50.0
 	var ai_zenkai = defender.get("is_in_zenkai_state") if defender and defender.get("is_in_zenkai_state") != null else false
 	var is_obscured: bool = defender != null and is_instance_valid(defender) and bool(defender.get("smoke_obscures_active")) and (float(defender.get("smoke_obscured_timer")) if defender.get("smoke_obscured_timer") != null else 0.0) > 0.0
@@ -950,34 +979,40 @@ func _resolve_direct_hit() -> void:
 	impact_is_weak = classify_power_band(bp_power_ratio) == BAND_WEAK
 	var final_damage = base_damage * (0.15 if impact_is_weak else 1.0)
 	if attacker and attacker.get("is_in_zenkai_state") and not impact_is_weak:
-		final_damage *= 1.5
+		final_damage *= 1.25
 
 	var bp_atk: float = maxf(float(attacker.get("current_np")) if (attacker and attacker.get("current_np") != null) else 10000.0, 100.0)
 	var bp_def: float = maxf(float(defender.get("current_np")) if (defender and defender.get("current_np") != null) else 10000.0, 100.0)
 	var bp_ratio: float = clampf(sqrt(bp_atk / bp_def), 0.45, 2.8)
-	var atk_in_zenkai: bool = bool(attacker and is_instance_valid(attacker) and (attacker.get("is_in_zenkai_state") or attacker.get("is_comeback_zenkai")))
-	var is_ko_hit: bool = atk_in_zenkai
+	var is_ko_hit: bool = is_zenkai_finisher_shot and not impact_is_weak
 	if defender and is_instance_valid(defender):
 		if defender.has_method("take_hit"):
 			defender.take_hit(final_damage, beam_dir, false)
 		if not impact_is_weak and defender.has_method("consume_ki"):
 			defender.consume_ki(minf(float(defender.get("current_ki")), float(KiEconomyConfig.get_default().super_direct_hit_ki_cost)))
-		if not impact_is_weak and not is_ko_hit and defender.has_method("launch_ballistic"):
+		var def_pinned: bool = defender.has_method("is_pinned_by_crash") and defender.is_pinned_by_crash()
+		if def_pinned:
+			defender.set("velocity", Vector3.ZERO)
+			defender.set("is_knocked_back", false)
+			defender.set("is_ballistic_launch", false)
+		elif not impact_is_weak and not is_ko_hit and defender.has_method("launch_ballistic"):
 			var def_root: Node3D = defender.get_spatial_root() if defender.has_method("get_spatial_root") else defender
 			var cur_p: Vector3 = def_root.global_position
 			var g_h: float = defender.get_ground_elevation(cur_p) if defender.has_method("get_ground_elevation") else 0.0
-			if not bool(defender.get("is_player")):
-				def_root.global_position.y = maxf(cur_p.y, g_h + 0.85)
+			var height_above_ground: float = cur_p.y - g_h
 			var h_dir: Vector3 = Vector3(beam_dir.x, 0.0, beam_dir.z)
 			h_dir = h_dir.normalized() if h_dir.length_squared() >= 0.01 else -defender.global_transform.basis.z
-			var launch_spd: float = clampf(26.0 * bp_ratio, 22.0, 36.0)
-			var raw_imp: Vector3 = h_dir * launch_spd + Vector3.UP * clampf(8.5 * bp_ratio, 7.0, 12.0)
-			var impulse: Vector3 = defender.clamp_launch_angle_diagonal(raw_imp, 30.0, h_dir) if defender.has_method("clamp_launch_angle_diagonal") else raw_imp
-			defender.launch_ballistic(impulse, 1.18, 10.5)
-			if defender.has_method("enter_airborne_launched"):
-				defender.enter_airborne_launched(bp_atk, clampf(bp_ratio, 1.0, 1.8), impulse.length())
-			if bool(defender.get("is_player")) and defender.has_method("begin_air_brake"):
-				defender.begin_air_brake(impulse.length(), final_damage, bp_atk, 10.5)
+			var launch_spd: float = clampf(18.0 * bp_ratio, 15.0, 23.0)
+			var slam_h_lim: float = float(defender.get("SUPER_GROUND_SLAM_HEIGHT")) if defender.get("SUPER_GROUND_SLAM_HEIGHT") != null else 2.2
+			if height_above_ground <= slam_h_lim and beam_dir.y <= 0.15 and defender.has_method("apply_super_ground_slam"):
+				defender.apply_super_ground_slam(h_dir, clampf(16.0 * bp_ratio, 12.0, 26.0), attacker)
+			else:
+				var impulse: Vector3 = defender.build_directional_launch_impulse(beam_dir, launch_spd, h_dir) if defender.has_method("build_directional_launch_impulse") else (beam_dir.normalized() * launch_spd)
+				defender.launch_ballistic(impulse, 1.65, 18.0)
+				if defender.has_method("enter_airborne_launched"):
+					defender.enter_airborne_launched(bp_atk, clampf(bp_ratio, 1.0, 1.8), impulse.length())
+				if bool(defender.get("is_player")) and defender.has_method("begin_air_brake"):
+					defender.begin_air_brake(impulse.length(), final_damage, bp_atk, 18.0)
 		elif impact_is_weak and defender.has_method("apply_knockback"):
 			defender.apply_knockback(beam_dir, 4.5, 0.6)
 		elif defender.has_method("apply_knockback"):
@@ -1008,7 +1043,8 @@ func _resolve_direct_hit() -> void:
 
 	if is_ko_hit and defender and is_instance_valid(defender):
 		if attacker and is_instance_valid(attacker) and attacker.has_method("trigger_zenkai_match_finish"):
-			attacker.trigger_zenkai_match_finish(attacker, defender, power_name)
+			var ko_title: String = attacker.get_zenkai_finisher_banner_title(power_name) if attacker.has_method("get_zenkai_finisher_banner_title") else power_name
+			attacker.trigger_zenkai_match_finish(attacker, defender, ko_title)
 
 
 func _cleanup_and_finish(result: String, dmg: float) -> void:
@@ -1154,6 +1190,13 @@ func _update_beam_geometry() -> void:
 
 	if beam_head_mesh and is_instance_valid(beam_head_mesh):
 		beam_head_mesh.global_position = current_head_pos
+		if attacker and is_instance_valid(attacker) and bool(attacker.get("is_player")):
+			var ring_n: Node3D = beam_head_mesh.get_node_or_null("ZenkaiBeamHeadRing") as Node3D
+			if ring_n:
+				var atk_cam_g: Camera3D = _get_active_camera()
+				var head_cam_d: float = current_head_pos.distance_to(atk_cam_g.global_position) if (atk_cam_g and is_instance_valid(atk_cam_g)) else 3.0
+				var ring_s: float = clampf(remap(head_cam_d, 0.9, 2.4, 0.25, 1.0), 0.25, 1.0)
+				ring_n.scale = Vector3.ONE * ring_s
 
 	if beam_light and is_instance_valid(beam_light):
 		beam_light.global_position = current_head_pos
@@ -1438,10 +1481,12 @@ func _build_visual_beam() -> void:
 		mat_beam.set_shader_parameter("flame_tex", aura_streaks_tex)
 	elif ZenkaiVFXManager.get_flame_tex():
 		mat_beam.set_shader_parameter("flame_tex", ZenkaiVFXManager.get_flame_tex())
+	var is_player_atk: bool = attacker != null and is_instance_valid(attacker) and bool(attacker.get("is_player"))
 	mat_beam.set_shader_parameter("beam_color", energy_color)
 	mat_beam.set_shader_parameter("core_color", Color(1.0, 1.0, 1.0, 1.0))
 	mat_beam.set_shader_parameter("flow_speed", 16.0)
-	mat_beam.set_shader_parameter("core_intensity", 4.6)
+	mat_beam.set_shader_parameter("core_intensity", 3.2 if is_player_atk else 4.6)
+	mat_beam.set_shader_parameter("near_camera_fade", 1.0 if is_player_atk else 0.0)
 	beam_core_mesh.material_override = mat_beam
 	beam_core_mesh.visible = not is_orb_super
 	add_child(beam_core_mesh)
@@ -1464,6 +1509,9 @@ func _build_visual_beam() -> void:
 	mat_sheath.set_shader_parameter("base_color", Color(energy_color.r, energy_color.g, energy_color.b, 0.72))
 	mat_sheath.set_shader_parameter("speed", 11.5)
 	mat_sheath.set_shader_parameter("has_bio_lightning", 1.0 if tier >= 4 else 0.0)
+	if is_player_atk:
+		mat_sheath.set_shader_parameter("opacity_mult", 0.42)
+		mat_sheath.set_shader_parameter("fp_center_clear", 0.90)
 	outer_sheath.material_override = mat_sheath
 	beam_core_mesh.add_child(outer_sheath)
 
@@ -1484,7 +1532,7 @@ func _build_visual_beam() -> void:
 	beam_light = OmniLight3D.new()
 	beam_light.name = "BeamLight"
 	beam_light.light_color = energy_color
-	beam_light.light_energy = 6.0 if is_orb_super else 4.5
+	beam_light.light_energy = (2.6 if is_player_atk else (6.0 if is_orb_super else 4.5))
 	beam_light.omni_range = 10.0 if is_orb_super else 7.0
 	add_child(beam_light)
 

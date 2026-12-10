@@ -15,17 +15,16 @@ run/main_scene="res://cell_games_arena.tscn"
 config/features=PackedStringArray("4.8", "Mobile")
 config/icon="res://icon.svg"
 
+[audio]
+
+driver/enable_input=true
+
 [autoload]
 
 MetaManager="*res://scripts/MetaManager.gd"
 AudioActionManager="*res://scripts/AudioActionManager.gd"
 VoiceCombatManager="*res://scripts/VoiceCombatManager.gd"
 CombatActionBus="*res://scripts/CombatActionBus.gd"
-
-[audio]
-
-driver/enable_input=true
-buses/default_bus_layout="res://default_bus_layout.tres"
 
 [dotnet]
 

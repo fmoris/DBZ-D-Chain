@@ -19,6 +19,7 @@ extends RefCounted
 
 const NATIVE_GOKU_LIB_PATH: String = "res://assets/animations/zenkai/goku_zenkai_anims.res"
 const NATIVE_VEGETA_LIB_PATH: String = "res://assets/animations/zenkai/vegeta_zenkai_anims.res"
+const NATIVE_RADITZ_LIB_PATH: String = "res://assets/animations/zenkai/raditz_zenkai_anims.res"
 
 static var _native_lib_cache: Dictionary = {}
 
@@ -30,6 +31,7 @@ var enabled: bool = true:
 		if not enabled and native_anim_player != null and is_instance_valid(native_anim_player):
 			native_anim_player.stop()
 var is_vegeta_char: bool = false
+var char_rig_id: String = "goku"
 var use_native_zenkai_anims: bool = true
 var native_anim_player: AnimationPlayer = null
 var _native_current_clip: String = ""
@@ -155,11 +157,21 @@ func setup(p_skeleton: Skeleton3D, p_character: Node3D) -> void:
 	bone_indices.clear()
 	bone_rest_rotations.clear()
 	is_vegeta_char = false
+	char_rig_id = "goku"
 
 	if character_instance and character_instance.get("character_data") != null:
 		var cdata: Resource = character_instance.get("character_data")
 		if cdata and "character_name" in cdata:
-			is_vegeta_char = "VEGETA" in String(cdata.character_name).to_upper()
+			var cname_up: String = String(cdata.character_name).to_upper()
+			if "RADITZ" in cname_up:
+				char_rig_id = "raditz"
+				is_vegeta_char = false
+			elif "VEGETA" in cname_up:
+				char_rig_id = "vegeta"
+				is_vegeta_char = true
+			else:
+				char_rig_id = "goku"
+				is_vegeta_char = false
 
 	if not skeleton:
 		return
@@ -182,7 +194,7 @@ func setup(p_skeleton: Skeleton3D, p_character: Node3D) -> void:
 	if not custom_lib.is_empty():
 		zenkai_anim_loader.load_library(custom_lib)
 	else:
-		zenkai_anim_loader.load_default_for_character(is_vegeta_char, active_form)
+		zenkai_anim_loader.load_default_for_character(is_vegeta_char, active_form, char_rig_id)
 
 	_setup_native_zenkai_player()
 
@@ -203,11 +215,17 @@ func _setup_native_zenkai_player() -> void:
 	if skeleton.find_bone("RESERVE") == -1 or skeleton.find_bone("WAIST") == -1:
 		return
 
-	var lib_path: String = NATIVE_VEGETA_LIB_PATH if is_vegeta_char else NATIVE_GOKU_LIB_PATH
+	var lib_path: String = NATIVE_GOKU_LIB_PATH
+	if char_rig_id == "raditz":
+		lib_path = NATIVE_RADITZ_LIB_PATH
+	elif char_rig_id == "vegeta" or is_vegeta_char:
+		lib_path = NATIVE_VEGETA_LIB_PATH
 	var lib: AnimationLibrary = _native_lib_cache.get(lib_path, null) as AnimationLibrary
 	if lib == null and ResourceLoader.exists(lib_path):
-		lib = load(lib_path) as AnimationLibrary
-		if lib != null:
+		var raw_lib: AnimationLibrary = load(lib_path) as AnimationLibrary
+		if raw_lib != null:
+			lib = raw_lib.duplicate(true) as AnimationLibrary
+			_strip_baked_launch_bounce(lib)
 			_native_lib_cache[lib_path] = lib
 	if lib == null:
 		return
@@ -227,13 +245,32 @@ func _setup_native_zenkai_player() -> void:
 	native_anim_player = ap
 
 
+static func _strip_baked_launch_bounce(lib: AnimationLibrary) -> void:
+	if lib == null:
+		return
+	for cname in [&"blow_spiral", &"damage_heavy"]:
+		if not lib.has_animation(cname):
+			continue
+		var anim: Animation = lib.get_animation(cname)
+		if anim == null:
+			continue
+		if cname == &"blow_spiral":
+			anim.loop_mode = Animation.LOOP_NONE
+		# Quita traslación horneada en el hueso raíz RESERVE para que la física controle el desplazamiento.
+		for ti in range(anim.get_track_count()):
+			if anim.track_get_type(ti) == Animation.TYPE_POSITION_3D:
+				var t_path: String = String(anim.track_get_path(ti))
+				if t_path.ends_with(":RESERVE") or t_path.ends_with(":Hips"):
+					anim.track_set_enabled(ti, false)
+
+
 func set_transformation_form(form_name: String, custom_library_path: String = "") -> void:
 	if zenkai_anim_loader == null:
 		zenkai_anim_loader = ZenkaiAnimationLoader.new()
 	if not custom_library_path.is_empty():
 		zenkai_anim_loader.load_library(custom_library_path)
 	else:
-		zenkai_anim_loader.load_default_for_character(is_vegeta_char, form_name)
+		zenkai_anim_loader.load_default_for_character(is_vegeta_char, form_name, char_rig_id)
 
 
 func _find_bone_with_aliases(target: String) -> int:
@@ -392,7 +429,7 @@ func update(delta: float, target_look_pos: Vector3, is_charging_ki: bool, is_blo
 
 func _resolve_native_clip_id() -> String:
 	if _st_is_launching_air:
-		return "blow_spiral"
+		return "damage_heavy"
 	if _st_is_wall_stuck or _st_is_airborne_stunned:
 		return "damage_heavy"
 	if _st_is_getup:

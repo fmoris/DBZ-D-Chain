@@ -508,6 +508,10 @@ func start_event(event_type: int, p_dome: Node3D, p_attacker: Node3D, p_defender
 					dd_st.show_camera_banner(_base_title_txt, preset_st["color"] as Color, 1.30)
 
 	_sync_event_orb_world_pos()
+	var dd_ev: DramaticDirector = DramaticDirector.get_active(get_tree()) if is_inside_tree() else null
+	if dd_ev and dd_ev.has_method("show_center_prompt") and title_txt != "":
+		var sub_ev: String = _prompt_label.text if (_prompt_label and is_instance_valid(_prompt_label)) else ""
+		dd_ev.show_center_prompt("INICIA EVENTO: %s" % title_txt, sub_ev, Color(1.0, 0.88, 0.22), CombatPracticeConfig.scale_intro_pause(0.95), 3)
 	emit_signal("lore_event_started", event_type, title_txt)
 	return true
 
@@ -516,13 +520,14 @@ func process_event(delta: float, l_ctrl: XRController3D, r_ctrl: XRController3D,
 	if not is_event_active:
 		return
 
+	var pace_dt: float = CombatPracticeConfig.scale_combat_dt(delta)
 	_sync_event_orb_world_pos()
 	_clash_punch_cd_l = maxf(_clash_punch_cd_l - delta, 0.0)
 	_clash_punch_cd_r = maxf(_clash_punch_cd_r - delta, 0.0)
 	_stick_debounce = maxf(_stick_debounce - delta, 0.0)
 	_vanish_hop_grace = maxf(_vanish_hop_grace - delta, 0.0)
 	_burst_guard_hold_cd = maxf(_burst_guard_hold_cd - delta, 0.0)
-	_event_timer -= delta
+	_event_timer -= pace_dt
 
 	var l_closed: bool = _is_fist_closed_ctrl(l_ctrl)
 	var r_closed: bool = _is_fist_closed_ctrl(r_ctrl)
@@ -537,18 +542,18 @@ func process_event(delta: float, l_ctrl: XRController3D, r_ctrl: XRController3D,
 
 	match active_event_type:
 		LoreEventType.FIST_FLURRY_CLASH:
-			_process_fist_clash(delta, l_ctrl, r_ctrl, l_vel, r_vel, l_closed, r_closed)
+			_process_fist_clash(pace_dt, l_ctrl, r_ctrl, l_vel, r_vel, l_closed, r_closed)
 		LoreEventType.METEOR_SMASH:
-			_process_meteor_smash(delta, l_ctrl, r_ctrl, l_vel, r_vel, l_closed, r_closed, stick_l, stick_r)
+			_process_meteor_smash(pace_dt, l_ctrl, r_ctrl, l_vel, r_vel, l_closed, r_closed, stick_l, stick_r)
 		LoreEventType.Z_VANISH_WAR:
-			_process_z_vanish_war(delta, l_ctrl, r_ctrl, l_closed, r_closed, stick_l, stick_r)
+			_process_z_vanish_war(pace_dt, l_ctrl, r_ctrl, l_closed, r_closed, stick_l, stick_r)
 		LoreEventType.GUARD_PRESSURE_BREAK:
-			_process_guard_break(delta, l_ctrl, r_ctrl, l_vel, r_vel, l_closed, r_closed, l_grip, r_grip, stick_l, stick_r)
+			_process_guard_break(pace_dt, l_ctrl, r_ctrl, l_vel, r_vel, l_closed, r_closed, l_grip, r_grip, stick_l, stick_r)
 		LoreEventType.EXPLOSIVE_WAVE:
 			if _event_timer <= 0.0:
 				_finish_event({ "action": "separate", "distance": _kiai_sep_dist, "reason": "🛡️ ¡Onda Explosiva (Kiai)! Separación %.1fm." % _kiai_sep_dist })
 		LoreEventType.SONIC_Z_BURST:
-			_process_sonic_z_burst(delta, l_ctrl, r_ctrl, l_vel, r_vel, l_closed, r_closed, stick_l, stick_r)
+			_process_sonic_z_burst(pace_dt, l_ctrl, r_ctrl, l_vel, r_vel, l_closed, r_closed, stick_l, stick_r)
 		LoreEventType.TACTICAL_STANDOFF:
 			if _event_timer <= 0.0:
 				_finish_event({ "action": "separate", "distance": _standoff_sep_dist, "reason": _standoff_reason })
@@ -639,7 +644,7 @@ func _process_fist_clash(delta: float, l_ctrl: XRController3D, r_ctrl: XRControl
 
 	_ai_clash_punch_cd = maxf(_ai_clash_punch_cd - delta, 0.0)
 	var ai_punches: int = 0
-	if _ai_clash_punch_cd <= 0.0:
+	if not CombatPracticeConfig.is_dummy_opponent() and _ai_clash_punch_cd <= 0.0:
 		ai_punches = 1
 		var enemy_bp_scale: float = clampf(sqrt(1.0 / maxf(bp_r, 0.1)), 0.70, 1.45)
 		_ai_clash_punch_cd = 0.14 / enemy_bp_scale
@@ -712,8 +717,10 @@ func _resolve_fist_clash_winner(win_node: Node3D, lose_node: Node3D, win_prog: f
 		_modify_ki(win_node, fc_win_ki)
 		if win_node.has_method("increase_np"):
 			win_node.increase_np(fc_win_bp)
-		if win_was_furia and not bool(win_node.get("is_in_zenkai_state")) and win_node.has_method("trigger_comeback_zenkai"):
-			win_node.trigger_comeback_zenkai()
+		if win_was_furia:
+			if win_node.get("super_meter") != null:
+				win_node.set("super_meter", 100.0)
+			_modify_ki(win_node, 15.0)
 		if win_node.has_method("_log_combat_event"):
 			win_node._log_combat_event("💥 ¡GANÓ EL CHOQUE DE PUÑOS! (-%.0f BP rival | +%d Ki | +%d BP)" % [dmg, int(fc_win_ki), int(roundf(fc_win_bp))], "success")
 
