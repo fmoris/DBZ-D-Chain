@@ -7,22 +7,46 @@
     [switch]$ZenkaiMeteor,
     [switch]$MeleeHud,
     [switch]$KiAura,
+    [switch]$NetHost,
+    [string]$NetJoin = "",
+    [switch]$NetCreateRoom,
+    [string]$NetRoom = "",
+    [string]$NetRelay = "",
+    [int]$NetPort = 7777,
+    [string]$NetChar = "",
     [string]$Resolution = "1440x820"
 )
 $godot = "D:\Download\Godot_v4.8-rc3\Godot_v4.8-rc3_win64_console.exe"
 $project = "d:\Mis Documentos\dbzvr"
+
+$netUserArgs = @()
+if ($NetHost) { $netUserArgs += "--net-host" }
+if (-not [string]::IsNullOrWhiteSpace($NetJoin)) { $netUserArgs += "--net-join=$NetJoin" }
+if ($NetCreateRoom) { $netUserArgs += "--net-create-room" }
+if (-not [string]::IsNullOrWhiteSpace($NetRoom)) { $netUserArgs += "--net-room=$NetRoom" }
+if (-not [string]::IsNullOrWhiteSpace($NetRelay)) { $netUserArgs += "--net-relay=$NetRelay" }
+if ($NetPort -ne 7777) { $netUserArgs += "--net-port=$NetPort" }
+if (-not [string]::IsNullOrWhiteSpace($NetChar)) { $netUserArgs += "--net-char=$NetChar" }
 
 if ($ZenkaiTest -or $ZenkaiExplosion -or $ZenkaiMeteor) {
     $zFlag = if ($ZenkaiMeteor) { "--zenkai-meteor" } elseif ($ZenkaiExplosion) { "--zenkai-explosion" } else { "--zenkai-test" }
     $sceneArg = if ($Kami) { "res://kami_lookout_arena.tscn" } else { "res://cell_games_arena.tscn" }
     Write-Host "[DBZVR] DEMO AUTOMATICA ZENKAI ($zFlag) — Super Vegeta + Dominio Zenkai + disparo automatico..." -ForegroundColor Yellow
     & $godot --xr-mode off --path $project --resolution $Resolution $sceneArg -- $zFlag
-} elseif ($Arena -or $Play) {
+} elseif ($Arena -or $Play -or $NetHost -or -not [string]::IsNullOrWhiteSpace($NetJoin) -or $NetCreateRoom -or -not [string]::IsNullOrWhiteSpace($NetRoom)) {
+    $sceneArg = if ($Kami) { "res://kami_lookout_arena.tscn" } else { "res://cell_games_arena.tscn" }
     Write-Host "[DBZVR] PC Play/Test — Arena de Combate (Desktop $Resolution, --xr-mode off)..." -ForegroundColor Cyan
+    if ($netUserArgs.Count -gt 0) {
+        Write-Host "  ONLINE ARGS: $($netUserArgs -join ' ')" -ForegroundColor Green
+    }
     Write-Host "  Controles: Mouse=mira (sin auto-aim) | WASD=mover | Space/C=subir/bajar | Shift+WASD=Vanish | Ctrl=Bloqueo X | Q/E=Desvio" -ForegroundColor Gray
     Write-Host "  LMB/RMB=Ki Blast / Brazos Melee | 1-5=Mantener cargar/Soltar lanzar | R=Ki | Z/X=Transf +/- | T=Scan | F=Melee/Zenkai | F1=HUD" -ForegroundColor Gray
     Write-Host "  (zenkai_showcase es solo VFX/calibracion; combate = -Arena / -Play)" -ForegroundColor DarkYellow
-    & $godot --xr-mode off --path $project --resolution $Resolution
+    if ($netUserArgs.Count -gt 0) {
+        & $godot --xr-mode off --path $project --resolution $Resolution $sceneArg -- @netUserArgs
+    } else {
+        & $godot --xr-mode off --path $project --resolution $Resolution $sceneArg
+    }
 } elseif ($Kami) {
     Write-Host "[DBZVR] PC Play/Test — Palacio de Kami (Zenkai 10_map, Desktop $Resolution, --xr-mode off)..." -ForegroundColor Cyan
     Write-Host "  Controles: Mouse=mira (sin auto-aim) | WASD=mover | Space/C=subir/bajar | Shift+WASD=Vanish | Ctrl=Bloqueo X | Q/E=Desvio" -ForegroundColor Gray

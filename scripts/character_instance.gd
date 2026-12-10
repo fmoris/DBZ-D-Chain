@@ -129,8 +129,11 @@ var aura_flame_alpha_mult: float = DEFAULT_AURA_FLAME_ALPHA_MULT
 var aura_lightning_alpha_mult: float = DEFAULT_AURA_LIGHTNING_ALPHA_MULT
 var aura_fp_center_clear: float = 0.0
 
+enum ControlMode { LOCAL_HUMAN = 0, REMOTE_HUMAN = 1, AI = 2 }
+
 # Variables para seguimiento de jugador y prevención de clipping
 var is_player: bool = false
+var control_mode: int = ControlMode.AI
 var skeleton: Skeleton3D = null
 const ProceduralCombatAnimatorClass = preload("res://scripts/ProceduralCombatAnimator.gd")
 var procedural_animator: RefCounted = null
@@ -153,6 +156,24 @@ func get_spatial_root() -> Node3D:
 		if p is Node3D and p is XROrigin3D:
 			return p
 	return self
+
+
+func is_local_human() -> bool:
+	return control_mode == ControlMode.LOCAL_HUMAN
+
+
+func is_remote_human() -> bool:
+	return control_mode == ControlMode.REMOTE_HUMAN
+
+
+func is_ai_controlled() -> bool:
+	return control_mode == ControlMode.AI
+
+
+func set_control_mode(mode: int) -> void:
+	control_mode = mode
+	if cached_ai_controller and is_instance_valid(cached_ai_controller):
+		cached_ai_controller.set("enabled", mode == ControlMode.AI)
 
 # Índices óseos para Cinemática Inversa (IK) de brazos en 1ra persona y NPCs
 var left_arm_idx: int = -1
@@ -472,6 +493,10 @@ func setup_character() -> void:
 	emit_signal("dramatic_buffs_changed")
 	
 	is_player = get_parent() is XROrigin3D
+	if is_player:
+		control_mode = ControlMode.LOCAL_HUMAN
+	elif control_mode != ControlMode.REMOTE_HUMAN:
+		control_mode = ControlMode.AI
 	
 	aura_opacity_mult = DEFAULT_AURA_OPACITY_MULT
 	aura_flame_alpha_mult = DEFAULT_AURA_FLAME_ALPHA_MULT
@@ -937,10 +962,12 @@ func swap_character_data(new_data: CharacterData) -> void:
 
 	character_data = new_data
 	setup_character()
-	if not is_player and cached_ai_controller and is_instance_valid(cached_ai_controller):
+	if is_ai_controlled() and cached_ai_controller and is_instance_valid(cached_ai_controller):
 		cached_ai_controller.set("enabled", true)
 		if cached_ai_controller.has_method("reset_ai_for_character"):
 			cached_ai_controller.reset_ai_for_character()
+	elif cached_ai_controller and is_instance_valid(cached_ai_controller):
+		cached_ai_controller.set("enabled", false)
 
 
 func _exit_tree() -> void:
@@ -3013,6 +3040,8 @@ func transform_to(index: int, allow_during_sequence: bool = false) -> void:
 					emit_signal("power_unlocked", power.power_name)
 
 		emit_signal("transformed", trans)
+		if is_local_human():
+			CombatActionBus.emit_action(CombatActionBus.TRANSFORM, {"index": index, "form": trans.form_name})
 		if trans.get("body_model_path") != null and trans.body_model_path != "":
 			_swap_body_mesh_for_path(trans.body_model_path)
 		_notify_stats()

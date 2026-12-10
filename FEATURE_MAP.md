@@ -81,14 +81,14 @@ Mapa vivo de funcionalidades, escenas, recursos, shaders y puntos de entrada de 
 
 ---
 
-## 6. Roadmap Online (documento; sin netcode aún)
+## 6. Multijugador Online 1v1 (LAN ENet + Relay por Código de Sala)
 
-| Hito | Notas |
-|---|---|
-| **Contrato listo** | `CombatActionBus` emite acciones post-input (mismo en PC y Quest). No sincronizar tracking OpenXR crudo. |
-| **Vertical 1** | LAN 1v1 P2P (ENet), builds Windows; dos ventanas desktop como banco de prueba antes de lentes. |
-| **Autoridad** | Host/servidor ligero; cliente envía `action_id` + timing; sync estado combate (Ki/NP/hitboxes) ~20–30 Hz; VFX locales. |
-| **Después** | Cross-play Quest ↔ PC. |
+| Componente | Ruta | Responsabilidad |
+|---|---|---|
+| **Gestor de Red Dual (ENet LAN + Relay WS)** | [NetworkManager.gd](file:///d:/Mis%20Documentos/dbzvr/scripts/net/NetworkManager.gd) | Autoload de red 1v1: soporta `ENetMultiplayerPeer` directo en LAN (`host_lan`/`join_lan`) y salas por código de 4 letras sobre `WebSocketPeer` (`create_relay_room`/`join_relay_room`), handshake de personaje/escenario, ping RTT y flags CLI (`--net-host`, `--net-join`, `--net-create-room`, `--net-room`, `--net-relay`). |
+| **Sincronizador de Estado y Acciones** | [NetStateSync.gd](file:///d:/Mis%20Documentos/dbzvr/scripts/net/NetStateSync.gd) | Desacopla rival `REMOTE_HUMAN` (apagando IA vía `ControlMode`), interpola posición/orientación a 90 FPS (snapshots 25 Hz), sincroniza Ki/NP/transformaciones/guardia/carga y reenvía acciones de `CombatActionBus` (incluyendo Ki Blasts reales con `ProceduralKiProjectile`). |
+| **Servidor Relay WebSocket (Salas 4 letras)** | [relay_server.gd](file:///d:/Mis%20Documentos/dbzvr/server/relay_server.gd), [run_relay.ps1](file:///d:/Mis%20Documentos/dbzvr/server/run_relay.ps1), [README.md](file:///d:/Mis%20Documentos/dbzvr/server/README.md) | Micro-servidor headless en Godot (0 dependencias externas) que genera códigos de 4 letras y puentea Quest 3 ↔ Quest 3 y Quest 3 ↔ PC a través de Internet sin abrir puertos. |
+| **Lobby Online en Menú Scouter 3D** | [vr_in_game_menu.gd](file:///d:/Mis%20Documentos/dbzvr/scripts/vr_in_game_menu.gd), [run_desktop_preview.ps1](file:///d:/Mis%20Documentos/dbzvr/run_desktop_preview.ps1) | Botón `🌐 ONLINE 1v1` en el menú Scouter (Crear Sala / Host LAN / Desconectar con código y ping en vivo) y parámetros `-NetHost`, `-NetJoin`, `-NetCreateRoom`, `-NetRoom`, `-NetRelay` en escritorio. |
 
 ---
 

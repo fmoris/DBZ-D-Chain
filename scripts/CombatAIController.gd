@@ -106,6 +106,8 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not enabled or not host or not is_instance_valid(host) or bool(host.get("is_match_over")) or DramaticDirector.is_dramatic_pause_active:
 		return
+	if host.has_method("is_ai_controlled") and not host.is_ai_controlled():
+		return
 
 	if CombatPracticeConfig.is_dummy_opponent():
 		if host.is_blocking:

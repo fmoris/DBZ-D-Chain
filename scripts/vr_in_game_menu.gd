@@ -43,8 +43,9 @@ const BUTTON_DEFS = [
 	{ "id": 6, "title": "🥊 MODO RIVAL: ACTIVO (COMBATE)", "desc": "Activar saco de pruebas: el rival no ataca ni defiende", "action": "toggle_dummy" },
 	{ "id": 7, "title": "⚡ COOLDOWN PODERES: ACTIVO (NORMAL)", "desc": "Desactivar cooldown y requisitos para probar todos los súper poderes", "action": "toggle_cooldown" },
 	{ "id": 8, "title": "📖 MOSTRAR / OCULTAR GUÍA", "desc": "Alternar panel holográfico de técnicas y gestos", "action": "toggle_guide" },
-	{ "id": 9, "title": "🔄 RESETEAR COMBATE", "desc": "Reiniciar el combate actual desde el inicio", "action": "reset" },
-	{ "id": 10, "title": "🎯 CALIBRAR VISTA VR", "desc": "Centrar posición y orientación física del visor", "action": "calibrate" }
+	{ "id": 9, "title": "🌐 ONLINE 1v1: OFFLINE (CREAR SALA)", "desc": "Crear Sala Online con código, Host LAN o volver a Offline vs IA", "action": "cycle_online" },
+	{ "id": 10, "title": "🔄 RESETEAR COMBATE", "desc": "Reiniciar el combate actual desde el inicio", "action": "reset" },
+	{ "id": 11, "title": "🎯 CALIBRAR VISTA VR", "desc": "Centrar posición y orientación física del visor", "action": "calibrate" }
 ]
 
 
@@ -52,6 +53,10 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
 	_build_scouter_menu_ui()
+	if NetworkManager:
+		NetworkManager.connection_state_changed.connect(func(_st: String, _det: String): _refresh_dynamic_labels())
+		NetworkManager.room_code_assigned.connect(func(_code: String): _refresh_dynamic_labels())
+		NetworkManager.ping_updated.connect(func(_rtt: int): _refresh_dynamic_labels())
 
 
 func setup_references(xr_origin: Node3D, camera: Camera3D, left_ctrl: XRController3D, right_ctrl: XRController3D) -> void:
@@ -532,6 +537,10 @@ func _activate_action(action_name: String) -> void:
 					hud.toggle_moves_guide()
 			toggle_menu()
 
+		"cycle_online":
+			_cycle_online_mode()
+			_refresh_dynamic_labels()
+
 		"reset":
 			print("[VRInGameMenu] 🔄 Reiniciando combate...")
 			close_menu()
@@ -587,6 +596,9 @@ func _refresh_dynamic_labels() -> void:
 
 	if button_labels.size() > 7:
 		button_labels[7].text = "⚡ COOLDOWN PODERES: %s" % CombatPracticeConfig.get_cooldown_label()
+
+	if button_labels.size() > 9 and NetworkManager:
+		button_labels[9].text = _get_online_button_label()
 
 	if sub_viewport and is_instance_valid(sub_viewport):
 		sub_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE if is_open else SubViewport.UPDATE_DISABLED
@@ -682,6 +694,32 @@ func _get_current_stage_index() -> int:
 		if STAGE_DEFS[i]["scene"] == cur_path:
 			return i
 	return 0
+
+
+func _get_online_button_label() -> String:
+	if not NetworkManager.is_online():
+		return "🌐 ONLINE 1v1: OFFLINE ➔ CREAR SALA"
+	var ping_txt: String = (" [%dms]" % NetworkManager.last_rtt_ms) if NetworkManager.has_remote_peer() else ""
+	if NetworkManager.transport_mode == NetworkManager.TransportMode.RELAY_ROOM:
+		var code_txt: String = NetworkManager.room_code if not NetworkManager.room_code.is_empty() else "..."
+		return "🌐 SALA %s%s ➔ HOST LAN / SALIR" % [code_txt, ping_txt]
+	return "🌐 HOST LAN :%d%s ➔ DESCONECTAR" % [NetworkManager.DEFAULT_LAN_PORT, ping_txt]
+
+
+func _cycle_online_mode() -> void:
+	var player_key: String = "GOKU"
+	if is_inside_tree() and get_tree() and get_tree().current_scene:
+		var player: Node = get_tree().current_scene.find_child("PlayerCharacterInstance", true, false)
+		if player and player.get("character_data"):
+			var idx: int = _get_roster_index(str(player.character_data.character_name))
+			player_key = String(ROSTER_DEFS[idx]["key"])
+	var stage_path: String = String(STAGE_DEFS[_get_current_stage_index()]["scene"])
+	if not NetworkManager.is_online():
+		NetworkManager.create_relay_room("", player_key, stage_path)
+	elif NetworkManager.transport_mode == NetworkManager.TransportMode.RELAY_ROOM:
+		NetworkManager.host_lan(NetworkManager.DEFAULT_LAN_PORT, player_key, stage_path)
+	else:
+		NetworkManager.disconnect_online()
 
 
 func _execute_stage_swap() -> void:
