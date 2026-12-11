@@ -40,10 +40,10 @@ try {
             $hasNoError = [string]::IsNullOrWhiteSpace($toolError)
 
             if ($isGitCommit -and $hasNoError) {
-                $hasApkMarker = ($cmdLine -match '(?i)\[apk\]')
+                $hasApkMarker = ($cmdLine -match '(?i)\[(apk|all)\]')
                 if (-not $hasApkMarker) {
                     $lastCommitMsg = (& git -C $ProjectDir log -1 --pretty=%B 2>$null) -join "`n"
-                    if ($lastCommitMsg -match '(?i)\[apk\]') {
+                    if ($lastCommitMsg -match '(?i)\[(apk|all)\]') {
                         $hasApkMarker = $true
                     }
                 }

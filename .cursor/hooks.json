@@ -6,6 +6,11 @@
         "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \".agents/hooks/trigger_apk_build.ps1\"",
         "matcher": "git\\s+commit",
         "timeout": 15
+      },
+      {
+        "command": "powershell -NoProfile -ExecutionPolicy Bypass -File \".agents/hooks/trigger_exe_build.ps1\"",
+        "matcher": "git\\s+commit",
+        "timeout": 15
       }
     ]
   }

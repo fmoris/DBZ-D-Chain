@@ -93,9 +93,10 @@ Mapa vivo de funcionalidades, escenas, recursos, shaders y puntos de entrada de 
 
 ---
 
-## 7. Tooling de Build APK Fuera del Chat (0 Tokens) y Hooks
+## 7. Tooling de Build APK & Windows EXE Fuera del Chat (0 Tokens) y Hooks
 
 | Componente | Ruta | Responsabilidad |
 |---|---|---|
 | **Compilador e Instalador APK Standalone** | [build_apk.ps1](file:///d:/Mis%20Documentos/dbzvr/build_apk.ps1), [build_apk.bat](file:///d:/Mis%20Documentos/dbzvr/build_apk.bat) | Compila `builds/dbz_d_chain.apk` con lockfile en `finally`, detiene el daemon de Gradle, valida `adb devices` y solicita confirmación explícita `[S/N]` antes de instalar en Meta Quest 3 (soporta `-DryRun`). |
-| **Hook de Antigravity (`PostToolUse`)** | [hooks.json](file:///d:/Mis%20Documentos/dbzvr/.agents/hooks.json), [trigger_apk_build.ps1](file:///d:/Mis%20Documentos/dbzvr/.agents/hooks/trigger_apk_build.ps1) | Escucha `run_command` y abre `build_apk.ps1` en una ventana independiente de Windows solo tras un `git commit` exitoso con el marcador `[apk]` y sin lockfile activo (retorna `{}` en `< 1s`). |
+| **Compilador Windows EXE Standalone** | [build_exe.ps1](file:///d:/Mis%20Documentos/dbzvr/build_exe.ps1), [build_exe.bat](file:///d:/Mis%20Documentos/dbzvr/build_exe.bat) | Compila `builds/pc/DBZ_D_Chain.exe` (`Windows Desktop`, PCK embebido) con lockfile en `finally`, soporte `-DryRun`, `-DebugBuild` y confirmación `[S/N]` para ejecutar. |
+| **Hooks de Auto-Build (`PostToolUse` / Cursor)** | [hooks.json](file:///d:/Mis%20Documentos/dbzvr/.agents/hooks.json), [trigger_apk_build.ps1](file:///d:/Mis%20Documentos/dbzvr/.agents/hooks/trigger_apk_build.ps1), [trigger_exe_build.ps1](file:///d:/Mis%20Documentos/dbzvr/.agents/hooks/trigger_exe_build.ps1) | Escuchan `git commit` exitoso con marcador `[apk]`, `[exe]` o `[all]` y abren `build_apk.ps1` / `build_exe.ps1` en ventanas independientes de Windows (0 tokens de compilación, `< 1s`). |
