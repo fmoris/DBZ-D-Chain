@@ -1,0 +1,49 @@
+{
+  "current_version": "v0.9.0",
+  "versions": [
+    {
+      "version": "v0.9.0",
+      "date": "2026-12-13",
+      "title": "Inicio VR Habitación del Tiempo, Character Select, Online 1v1 y Changelog",
+      "changes": [
+        "Nuevo flujo de inicio 3D: Splash MasterPieces Forge, Tributo Fan-Made y Menú Principal en la Habitación del Tiempo.",
+        "Menú 3D disparable con Ki Blasts (con convergencia de mira, brillo hover y movimiento bloqueado).",
+        "Nuevo Character Select 3D con retratos hexagonales (Goku, Vegeta y Raditz) para Offline, Entrenamiento y Online.",
+        "Nuevo botón Changelog 3D interactivo con historial completo de versiones (versión actual siempre primero).",
+        "Multijugador Online 1v1: soporte LAN directo (ENet) y Salas por Código de 4 letras (Relay WebSocket Quest <-> PC).",
+        "Eliminada la ventana de pausa automática al iniciar la arena; permisos de Internet activados para APK."
+      ]
+    },
+    {
+      "version": "v0.8.0",
+      "date": "2026-12-08",
+      "title": "Modo Zenkai, Física Unificada de Lanzamiento, Raditz y Práctica",
+      "changes": [
+        "Claridad visual del estado Zenkai (Dominio y Comeback 1x por combate) y Finishers K.O. en el micro-HUD FOV.",
+        "Física unificada de lanzamiento balístico, choque al piso sin rebotes y estados AIRBORNE_LAUNCHED / CRASHED_STAMPED.",
+        "Nuevo luchador jugable y rival: Raditz (Saga Saiyan) con 48 animaciones SPA y 75 voces originales.",
+        "Escenario Palacio de Kami (Zenkai 10_map) y Modo Práctica con velocidad VR-safe, rival pasivo y sin cooldown."
+      ]
+    },
+    {
+      "version": "v0.7.0",
+      "date": "2026-12-01",
+      "title": "Renombre a DBZ: D-Chain y Migración a Godot 4.8-rc3",
+      "changes": [
+        "Identidad oficial DBZ: D-Chain y migración del motor/CLI a Godot 4.8-rc3 (OpenXR Mobile + Jolt Physics).",
+        "Cúpula Melee Rítmico Cine Anime Minimalista con 7 Eventos Dinámicos Lore y Z-Vanish defensivo en Verde.",
+        "Secuencias Post-Lanzamiento unificadas en Bullet-Time (Melee, Martillo, Lluvia de Ki y Súper Poderes)."
+      ]
+    },
+    {
+      "version": "v0.6.0",
+      "date": "2026-11-20",
+      "title": "VFX Zenkai Puros, Audio 74 Acciones y Combate por Voz",
+      "changes": [
+        "Pipeline de VFX Zenkai puros (47 texturas reales, humo anime 4x4, cúpulas de explosión y bio-rayos).",
+        "AudioActionManager con 74 acciones y 207 streams pre-cacheados de Goku, Vegeta y SFX Zenkai.",
+        "VoiceCombatManager para detección de gritos/Kiai y bonos en recarga de Ki y Choques de Haces."
+      ]
+    }
+  ]
+}

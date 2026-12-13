@@ -14,10 +14,12 @@ enum ScreenStage {
 	CHAR_SELECT_PLAYER = 3,
 	CHAR_SELECT_ENEMY = 4,
 	ONLINE_SUBMENU = 5,
-	LAUNCHING = 6
+	LAUNCHING = 6,
+	CHANGELOG_VIEW = 7
 }
 
 const KiMenuTarget3DClass = preload("res://scripts/ui/KiMenuTarget3D.gd")
+const CHANGELOG_PATH: String = "res://assets/changelog.json"
 
 const STAGE_CELL: String = "res://cell_games_arena.tscn"
 const STAGE_KAMI: String = "res://kami_lookout_arena.tscn"
@@ -82,6 +84,14 @@ var _hovered_target: Node3D = null
 var _hovered_hit_point: Vector3 = Vector3.ZERO
 var _aim_ray_params: PhysicsRayQueryParameters3D = null
 
+var _changelog_versions: Array[Dictionary] = []
+var _changelog_idx: int = 0
+var _changelog_quad: MeshInstance3D = null
+var _changelog_vp: SubViewport = null
+var _changelog_ver_label: Label = null
+var _changelog_title_label: Label = null
+var _changelog_body_label: Label = null
+
 
 func _ready() -> void:
 	Engine.time_scale = 1.0
@@ -90,8 +100,10 @@ func _ready() -> void:
 		call_deferred("_jump_directly_to_arena")
 		return
 
+	_load_changelog_data()
 	_build_splash_panel()
 	_build_header_panel()
+	_build_changelog_panel()
 
 	_targets_root = Node3D.new()
 	_targets_root.name = "KiMenuTargets"
@@ -239,6 +251,8 @@ func _enter_stage(stage: int) -> void:
 			_clear_targets()
 			if _header_quad:
 				_header_quad.visible = false
+			if _changelog_quad:
+				_changelog_quad.visible = false
 			_show_splash(
 				"MASTERPIECES FORGE",
 				"VR INTERACTIVE STUDIO",
@@ -251,6 +265,8 @@ func _enter_stage(stage: int) -> void:
 			_clear_targets()
 			if _header_quad:
 				_header_quad.visible = false
+			if _changelog_quad:
+				_changelog_quad.visible = false
 			_show_splash(
 				"PROYECTO FAN-MADE • TRIBUTO",
 				"Hecho sin fines de lucro con profunda admiración y agradecimiento\na Akira Toriyama, Bird Studio, Shueisha, Toei Animation y Bandai Namco.\n\nDragon Ball, sus personajes y universo pertenecen a sus respectivos dueños.",
@@ -261,6 +277,8 @@ func _enter_stage(stage: int) -> void:
 		ScreenStage.MAIN_MENU:
 			if _splash_quad:
 				_splash_quad.visible = false
+			if _changelog_quad:
+				_changelog_quad.visible = false
 			if _header_quad:
 				_header_quad.visible = true
 			_set_header("DBZ: D-CHAIN", "🔥 ¡DISPARA UN KI BLAST A UNA OPCIÓN PARA COMENZAR! 🔥")
@@ -270,6 +288,8 @@ func _enter_stage(stage: int) -> void:
 		ScreenStage.CHAR_SELECT_PLAYER:
 			if _splash_quad:
 				_splash_quad.visible = false
+			if _changelog_quad:
+				_changelog_quad.visible = false
 			if _header_quad:
 				_header_quad.visible = true
 			_set_header("SELECCIÓN DE PERSONAJE", "🥋 DISPARA UN KI BLAST A TU LUCHADOR")
@@ -277,16 +297,33 @@ func _enter_stage(stage: int) -> void:
 			_spawn_character_select_targets(true)
 
 		ScreenStage.CHAR_SELECT_ENEMY:
+			if _changelog_quad:
+				_changelog_quad.visible = false
 			var p_name: String = String(ROSTER[_selected_player_idx]["name"])
 			_set_header("TU LUCHADOR: %s" % p_name, "👹 DISPARA UN KI BLAST A TU RIVAL IA")
 			_set_combat_firing_enabled(true)
 			_spawn_character_select_targets(false)
 
 		ScreenStage.ONLINE_SUBMENU:
+			if _changelog_quad:
+				_changelog_quad.visible = false
 			var p_name: String = String(ROSTER[_selected_player_idx]["name"])
 			_set_header("ONLINE 1v1 • %s" % p_name, "🌐 DISPARA UN KI BLAST AL MODO DE CONEXIÓN")
 			_set_combat_firing_enabled(true)
 			_spawn_online_submenu_targets()
+
+		ScreenStage.CHANGELOG_VIEW:
+			if _splash_quad:
+				_splash_quad.visible = false
+			if _header_quad:
+				_header_quad.visible = true
+			_changelog_idx = 0 # Siempre mostrar primero la versión actual
+			_set_header("HISTORIAL DE VERSIONES", "📜 DISPARA A LAS FLECHAS PARA EXPLORAR VERSIONES")
+			_set_combat_firing_enabled(true)
+			if _changelog_quad:
+				_changelog_quad.visible = true
+			_refresh_changelog_view()
+			_spawn_changelog_targets()
 
 
 func _set_combat_firing_enabled(enabled: bool) -> void:
@@ -493,10 +530,19 @@ func _add_target(
 func _spawn_main_menu_targets() -> void:
 	_clear_targets()
 	var stage_lbl: String = "ARENA DE CELL" if _selected_stage_path == STAGE_CELL else "PALACIO DE KAMI"
-	_add_target(&"PLAY_OFFLINE", "⚔️ JUGAR OFFLINE", "Combate 1v1 contra IA • Elegir Personaje", Vector3(-1.02, 1.86, -3.65), 0.14, Color(1.0, 0.65, 0.15, 1.0), Vector2(1.74, 0.66), "", true)
-	_add_target(&"PLAY_ONLINE", "🌐 JUGAR ONLINE", "1v1 por Código de Sala o LAN (Quest ↔ PC)", Vector3(1.02, 1.86, -3.65), -0.14, Color(0.15, 0.88, 1.0, 1.0), Vector2(1.74, 0.66), "", true)
-	_add_target(&"TOGGLE_STAGE", "🌍 %s" % stage_lbl, "Dispara para cambiar de escenario", Vector3(-1.02, 1.06, -3.65), 0.14, Color(0.32, 0.95, 0.52, 1.0), Vector2(1.74, 0.62), "", false)
-	_add_target(&"PRACTICE_MODE", "🥋 ENTRENAMIENTO", "Rival pasivo (Saco de pruebas)", Vector3(1.02, 1.06, -3.65), -0.14, Color(0.82, 0.45, 1.0, 1.0), Vector2(1.74, 0.62), "", true)
+	var cur_ver: String = get_current_version_tag()
+	_add_target(&"PLAY_OFFLINE", "⚔️ JUGAR OFFLINE", "Combate 1v1 contra IA • Elegir Personaje", Vector3(-1.02, 2.00, -3.65), 0.14, Color(1.0, 0.65, 0.15, 1.0), Vector2(1.74, 0.62), "", true)
+	_add_target(&"PLAY_ONLINE", "🌐 JUGAR ONLINE", "1v1 por Código de Sala o LAN (Quest ↔ PC)", Vector3(1.02, 2.00, -3.65), -0.14, Color(0.15, 0.88, 1.0, 1.0), Vector2(1.74, 0.62), "", true)
+	_add_target(&"TOGGLE_STAGE", "🌍 %s" % stage_lbl, "Dispara para cambiar de escenario", Vector3(-1.02, 1.26, -3.65), 0.14, Color(0.32, 0.95, 0.52, 1.0), Vector2(1.74, 0.58), "", false)
+	_add_target(&"PRACTICE_MODE", "🥋 ENTRENAMIENTO", "Rival pasivo (Saco de pruebas)", Vector3(1.02, 1.26, -3.65), -0.14, Color(0.82, 0.45, 1.0, 1.0), Vector2(1.74, 0.58), "", true)
+	_add_target(&"OPEN_CHANGELOG", "📜 CHANGELOG (%s)" % cur_ver, "Ver novedades de la versión actual e historial", Vector3(0.0, 0.58, -3.55), 0.0, Color(1.0, 0.84, 0.25, 1.0), Vector2(2.05, 0.46), "", true)
+
+
+func _spawn_changelog_targets() -> void:
+	_clear_targets()
+	_add_target(&"CHANGELOG_PREV", "⬅ MÁS RECIENTE", "Ver versión más nueva", Vector3(-1.28, 0.56, -3.45), 0.14, Color(0.25, 0.92, 1.0, 1.0), Vector2(1.22, 0.42), "", false)
+	_add_target(&"BACK_TO_MAIN", "↩ VOLVER", "Regresar al menú principal", Vector3(0.0, 0.56, -3.45), 0.0, Color(0.90, 0.35, 0.35, 1.0), Vector2(1.18, 0.42), "", true)
+	_add_target(&"CHANGELOG_NEXT", "➡ ANTERIOR", "Ver versión más antigua", Vector3(1.28, 0.56, -3.45), -0.14, Color(1.0, 0.78, 0.22, 1.0), Vector2(1.22, 0.42), "", false)
 
 
 func _spawn_character_select_targets(picking_player: bool) -> void:
@@ -563,6 +609,19 @@ func _on_target_blasted(action_id: StringName, _is_charged: bool) -> void:
 		&"BACK_TO_MAIN":
 			_enter_stage(ScreenStage.MAIN_MENU)
 
+		&"OPEN_CHANGELOG":
+			_enter_stage(ScreenStage.CHANGELOG_VIEW)
+
+		&"CHANGELOG_PREV":
+			if _changelog_idx > 0:
+				_changelog_idx -= 1
+				_refresh_changelog_view()
+
+		&"CHANGELOG_NEXT":
+			if _changelog_idx < _changelog_versions.size() - 1:
+				_changelog_idx += 1
+				_refresh_changelog_view()
+
 		&"CHAR_0", &"CHAR_1", &"CHAR_2":
 			var idx: int = int(String(action_id).substr(5))
 			_handle_character_picked(idx)
@@ -597,6 +656,143 @@ func _get_network_manager() -> Node:
 	if is_inside_tree() and get_tree() and get_tree().root:
 		return get_tree().root.get_node_or_null("NetworkManager")
 	return null
+
+
+func get_current_version_tag() -> String:
+	if _changelog_versions.size() > 0:
+		return String(_changelog_versions[0].get("version", "v0.9.0"))
+	return "v0.9.0"
+
+
+func _load_changelog_data() -> void:
+	_changelog_versions.clear()
+	if FileAccess.file_exists(CHANGELOG_PATH):
+		var raw: String = FileAccess.get_file_as_string(CHANGELOG_PATH)
+		var parsed: Variant = JSON.parse_string(raw)
+		if parsed is Dictionary:
+			var arr: Variant = parsed.get("versions", [])
+			if arr is Array:
+				for item: Variant in arr:
+					if item is Dictionary:
+						_changelog_versions.append(item)
+	if _changelog_versions.is_empty():
+		_changelog_versions.append({
+			"version": "v0.9.0",
+			"date": "2026-12-13",
+			"title": "DBZ: D-Chain",
+			"changes": ["Historial no disponible."]
+		})
+
+
+func _build_changelog_panel() -> void:
+	_changelog_vp = SubViewport.new()
+	_changelog_vp.name = "ChangelogViewport"
+	_changelog_vp.size = Vector2i(1680, 820)
+	_changelog_vp.transparent_bg = true
+	_changelog_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	add_child(_changelog_vp)
+
+	var root_ctrl := Control.new()
+	root_ctrl.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_changelog_vp.add_child(root_ctrl)
+
+	var panel := Panel.new()
+	panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	panel.clip_contents = true
+	panel.offset_left = 30
+	panel.offset_top = 24
+	panel.offset_right = -30
+	panel.offset_bottom = -24
+
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.015, 0.03, 0.055, 0.94)
+	style.border_color = Color(1.0, 0.82, 0.25, 0.95)
+	style.set_border_width_all(6)
+	style.set_corner_radius_all(28)
+	panel.add_theme_stylebox_override("panel", style)
+	root_ctrl.add_child(panel)
+
+	var vbox := VBoxContainer.new()
+	vbox.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vbox.offset_left = 68
+	vbox.offset_top = 42
+	vbox.offset_right = -68
+	vbox.offset_bottom = -42
+	vbox.add_theme_constant_override("separation", 18)
+	panel.add_child(vbox)
+
+	_changelog_ver_label = Label.new()
+	_changelog_ver_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var vs := LabelSettings.new()
+	vs.font_size = 44
+	vs.font_color = Color(1.0, 0.86, 0.28, 1.0)
+	vs.outline_size = 6
+	vs.outline_color = Color(0.02, 0.02, 0.04, 1.0)
+	_changelog_ver_label.label_settings = vs
+	vbox.add_child(_changelog_ver_label)
+
+	_changelog_title_label = Label.new()
+	_changelog_title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_changelog_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var ts := LabelSettings.new()
+	ts.font_size = 34
+	ts.font_color = Color(0.35, 0.96, 1.0, 1.0)
+	ts.outline_size = 5
+	ts.outline_color = Color(0.01, 0.02, 0.04, 0.95)
+	_changelog_title_label.label_settings = ts
+	vbox.add_child(_changelog_title_label)
+
+	_changelog_body_label = Label.new()
+	_changelog_body_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_changelog_body_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var bs := LabelSettings.new()
+	bs.font_size = 28
+	bs.font_color = Color(0.94, 0.97, 1.0, 1.0)
+	bs.outline_size = 4
+	bs.outline_color = Color(0.01, 0.02, 0.04, 0.9)
+	_changelog_body_label.label_settings = bs
+	vbox.add_child(_changelog_body_label)
+
+	var quad := QuadMesh.new()
+	quad.size = Vector2(3.95, 1.92)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_texture = _changelog_vp.get_texture()
+
+	_changelog_quad = MeshInstance3D.new()
+	_changelog_quad.name = "ChangelogQuad3D"
+	_changelog_quad.mesh = quad
+	_changelog_quad.material_override = mat
+	_changelog_quad.position = Vector3(0.0, 1.72, -3.65)
+	_changelog_quad.visible = false
+	add_child(_changelog_quad)
+
+
+func _refresh_changelog_view() -> void:
+	if _changelog_versions.is_empty():
+		return
+	_changelog_idx = clampi(_changelog_idx, 0, _changelog_versions.size() - 1)
+	var entry: Dictionary = _changelog_versions[_changelog_idx]
+	var ver_str: String = String(entry.get("version", "v?"))
+	var date_str: String = String(entry.get("date", ""))
+	var title_str: String = String(entry.get("title", ""))
+	var badge: String = "★ VERSIÓN ACTUAL  •  " if _changelog_idx == 0 else "VERSIÓN ANTERIOR  •  "
+	if _changelog_ver_label:
+		_changelog_ver_label.text = "%s%s  (%s)  [%d / %d]" % [badge, ver_str, date_str, _changelog_idx + 1, _changelog_versions.size()]
+	if _changelog_title_label:
+		_changelog_title_label.text = title_str
+
+	var lines: PackedStringArray = PackedStringArray()
+	var changes_var: Variant = entry.get("changes", [])
+	if changes_var is Array:
+		for ch: Variant in changes_var:
+			lines.append("•  " + String(ch))
+	if _changelog_body_label:
+		_changelog_body_label.text = "\n".join(lines)
+	if _changelog_vp:
+		_changelog_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 func _handle_character_picked(idx: int) -> void:

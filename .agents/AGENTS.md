@@ -25,6 +25,8 @@
 - **Calidad GDScript 2.0:**
   - Tipado estático estricto (`func test() -> void:`), multiplicar física por `delta` en `_physics_process(delta)` y **zero allocations** en hot paths.
   - Rutas OpenXR canónicas: `/user/hand_tracker/left` y `/user/hand_tracker/right`. Escala métrica 1:1 en runtime.
+- **Changelog Obligatorio Antes de Compilar (APK / EXE):**
+  - **SIEMPRE**, antes de preparar una compilación (APK o `.exe`) o cerrar un hito/release, actualizar `assets/changelog.json` añadiendo o actualizando la entrada de la **versión actual en la posición `0`** de `versions` (y `current_version`), de modo que el botón `📜 CHANGELOG` del menú principal muestre siempre primero los cambios de la versión actual seguidos del historial anterior.
 - **Compilación APK Fuera del Chat (0 Tokens) y Autorización Obligatoria para Envío a los Lentes:**
   - El agente **NO** compila `builds/dbzvr.apk` ni ejecuta `adb install` dentro del chat (ahorro de tokens y tiempo de espera).
   - En lugar de ejecutar el build en el chat, cuando un cambio esté listo para probar en Meta Quest 3 (o si el usuario pide generar el APK), el agente debe **entregarle la ruta/comando directo y la opción de dispararlo**:

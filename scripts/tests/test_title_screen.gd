@@ -57,11 +57,11 @@ func _run_suite() -> void:
 		return
 	print("[TestTitleScreen] PASS 2/5: Pantalla 2 (Fan-Made & Tributo Dragon Ball) activa.")
 
-	# 3. Avanzar a MAIN_MENU y probar impacto Ki Blast en TOGGLE_STAGE
+	# 3. Avanzar a MAIN_MENU y probar impacto Ki Blast en TOGGLE_STAGE y CHANGELOG
 	title_node.call("_advance_splash")
 	var targets: Array = title_node.get("_active_targets")
-	if int(title_node.get("current_stage")) != 2 or targets.size() != 4:
-		printerr("[TestTitleScreen] FAIL: MAIN_MENU inválido (targets=%d)" % targets.size())
+	if int(title_node.get("current_stage")) != 2 or targets.size() != 5:
+		printerr("[TestTitleScreen] FAIL: MAIN_MENU inválido (targets=%d, esperado 5)" % targets.size())
 		quit(1)
 		return
 
@@ -75,7 +75,30 @@ func _run_suite() -> void:
 		printerr("[TestTitleScreen] FAIL: TOGGLE_STAGE no alternó a Palacio de Kami")
 		quit(1)
 		return
-	print("[TestTitleScreen] PASS 3/5: Menú Principal 3D con 4 dianas y TOGGLE_STAGE operativo.")
+	print("[TestTitleScreen] PASS 3/6: Menú Principal 3D con 5 dianas y TOGGLE_STAGE operativo.")
+
+	# 3b. Probar botón CHANGELOG (debe abrir siempre primero la versión actual y permitir navegar)
+	_find_target(title_node, &"OPEN_CHANGELOG").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	if int(title_node.get("current_stage")) != 7 or int(title_node.get("_changelog_idx")) != 0:
+		printerr("[TestTitleScreen] FAIL: OPEN_CHANGELOG no abrió CHANGELOG_VIEW en versión actual (idx=0)")
+		quit(1)
+		return
+	var cl_ver_lbl: Label = title_node.get("_changelog_ver_label") as Label
+	if cl_ver_lbl == null or not ("VERSIÓN ACTUAL" in cl_ver_lbl.text):
+		printerr("[TestTitleScreen] FAIL: Changelog no marca la versión actual primero")
+		quit(1)
+		return
+	_find_target(title_node, &"CHANGELOG_NEXT").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	if int(title_node.get("_changelog_idx")) != 1:
+		printerr("[TestTitleScreen] FAIL: CHANGELOG_NEXT no avanzó a versión anterior")
+		quit(1)
+		return
+	_find_target(title_node, &"BACK_TO_MAIN").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	if int(title_node.get("current_stage")) != 2:
+		printerr("[TestTitleScreen] FAIL: BACK_TO_MAIN desde Changelog no regresó a MAIN_MENU")
+		quit(1)
+		return
+	print("[TestTitleScreen] PASS 4/6: Visor Changelog 3D muestra versión actual primero y navega historial.")
 
 	# 4. Flujo Online -> Character Select -> Submenú Online
 	_find_target(title_node, &"PLAY_ONLINE").call("on_ki_blast_hit", Vector3.ZERO, true, Vector3.FORWARD)
@@ -88,7 +111,7 @@ func _run_suite() -> void:
 		printerr("[TestTitleScreen] FAIL: Elegir PJ en modo Online no abrió ONLINE_SUBMENU")
 		quit(1)
 		return
-	print("[TestTitleScreen] PASS 4/5: Flujo Online -> Character Select -> Submenú Online verificado.")
+	print("[TestTitleScreen] PASS 5/6: Flujo Online -> Character Select -> Submenú Online verificado.")
 
 	# 5. Volver al Menú -> Offline -> Elegir Vegeta (Jugador) -> Elegir Raditz (Rival) -> Launching
 	_find_target(title_node, &"BACK_TO_MAIN").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
@@ -107,7 +130,7 @@ func _run_suite() -> void:
 		printerr("[TestTitleScreen] FAIL: Selección persistida incorrecta: %s vs %s" % [CombatPracticeConfig.selected_player_char_path, CombatPracticeConfig.selected_enemy_char_path])
 		quit(1)
 		return
-	print("[TestTitleScreen] PASS 5/5: Flujo Offline -> Character Select (Vegeta vs Raditz) -> Launch verificado.")
+	print("[TestTitleScreen] PASS 6/6: Flujo Offline -> Character Select (Vegeta vs Raditz) -> Launch verificado.")
 	print("=== [TestTitleScreen] ALL TESTS PASSED ===")
 
 	CombatPracticeConfig.clear_selected_fighters()

@@ -46,15 +46,24 @@ try {
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($gitBranch)) { $gitBranch = "(desconocida)" }
     $gitCommit = (& git -C $ProjectDir log -1 --oneline 2>$null)
     if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($gitCommit)) { $gitCommit = "(sin commits)" }
+    $changelogVer = "(sin changelog.json)"
+    $changelogFile = Join-Path $ProjectDir "assets\changelog.json"
+    if (Test-Path $changelogFile) {
+        try {
+            $clJson = Get-Content -Path $changelogFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($clJson -and $clJson.current_version) { $changelogVer = [string]$clJson.current_version }
+        } catch {}
+    }
 
     $exportFlag = if ($DebugBuild) { "--export-debug" } else { "--export-release" }
 
     Write-Host "============================================================" -ForegroundColor Cyan
     Write-Host "  DBZ: D-Chain — Build Windows EXE Fuera del Chat (0 Tokens)" -ForegroundColor Cyan
     Write-Host "============================================================" -ForegroundColor Cyan
-    Write-Host "  Inicio : $($startTime.ToString('yyyy-MM-dd HH:mm:ss'))"
-    Write-Host "  Rama   : $gitBranch"
-    Write-Host "  Commit : $gitCommit"
+    Write-Host "  Inicio  : $($startTime.ToString('yyyy-MM-dd HH:mm:ss'))"
+    Write-Host "  Version : $changelogVer (assets/changelog.json)" -ForegroundColor Magenta
+    Write-Host "  Rama    : $gitBranch"
+    Write-Host "  Commit  : $gitCommit"
     Write-Host "  Export : $exportFlag (Preset: Windows Desktop)"
     if ($DryRun) {
         Write-Host "  Modo   : DRY-RUN (validacion sin compilar)" -ForegroundColor Yellow
