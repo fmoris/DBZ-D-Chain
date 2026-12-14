@@ -25,6 +25,10 @@ var atk_beam_damage: float = 1800.0
 var def_beam_damage: float = 1800.0
 var _atk_empty_time: float = 0.0
 var _def_empty_time: float = 0.0
+var _net_push_accum: float = 0.0
+var _net_sync_timer: float = 0.0
+var _remote_desisted: bool = false
+var _resolving_from_network: bool = false
 var clash_duration: float = 3.5
 var is_active: bool = false
 var is_orb_struggle: bool = false
@@ -187,9 +191,12 @@ func _process(delta: float) -> void:
 	# 1. Procesar empuje del jugador humano (VR)
 	_process_player_inputs(real_delta)
 
-	# 2. Procesar resistencia de la IA
-	if not CombatPracticeConfig.is_dummy_opponent():
+	# 2. Procesar resistencia de la IA (solo Offline; en Online el rival es humano)
+	var online_now: bool = _is_online_match()
+	if not online_now and not CombatPracticeConfig.is_dummy_opponent():
 		_process_ai_resistance(pace_dt)
+	elif online_now:
+		_process_online_clash_sync(real_delta)
 
 	clash_ratio = clampf(clash_ratio, CLASH_WIN_ATK_RATIO, CLASH_WIN_DEF_RATIO)
 
@@ -296,6 +303,7 @@ func _process_player_inputs(real_delta: float) -> void:
 		clash_ratio = maxf(clash_ratio - push_power, CLASH_WIN_ATK_RATIO)
 	else:
 		clash_ratio = minf(clash_ratio + push_power, CLASH_WIN_DEF_RATIO)
+	_net_push_accum += push_power
 
 	if _physical_push_cd <= 0.0:
 		_physical_push_cd = 0.20
@@ -309,8 +317,8 @@ func _apply_exhaustion_or_timeout_surge(real_delta: float) -> void:
 	var atk_is_player: bool = bool(attacker and is_instance_valid(attacker) and attacker.get("is_player"))
 	var def_is_player: bool = bool(defender and is_instance_valid(defender) and defender.get("is_player"))
 
-	var atk_collapsed: bool = (atk_ki <= 0.0) or (atk_is_player and _player_desist_timer >= 0.40)
-	var def_collapsed: bool = (def_ki <= 0.0) or (def_is_player and _player_desist_timer >= 0.40)
+	var atk_collapsed: bool = (atk_ki <= 0.0) or (atk_is_player and _player_desist_timer >= 0.40) or ((not atk_is_player) and _remote_desisted)
+	var def_collapsed: bool = (def_ki <= 0.0) or (def_is_player and _player_desist_timer >= 0.40) or ((not def_is_player) and _remote_desisted)
 	_atk_empty_time = _atk_empty_time + real_delta if atk_collapsed else 0.0
 	_def_empty_time = _def_empty_time + real_delta if def_collapsed else 0.0
 
@@ -319,11 +327,83 @@ func _apply_exhaustion_or_timeout_surge(real_delta: float) -> void:
 	elif def_collapsed and not atk_collapsed:
 		clash_ratio = maxf(clash_ratio - 0.35 * real_delta, CLASH_WIN_ATK_RATIO)
 
+	# En Online, el Host es la autoridad del resultado (el Cliente espera BEAM_CLASH_RESULT con fallback +1.5s)
+	if _is_online_match() and not _is_match_host():
+		if clash_timer < clash_duration + 1.5:
+			return
+
 	var outcome: String = evaluate_clash_resolution(clash_ratio, _atk_empty_time, _def_empty_time, clash_timer, clash_duration)
 	if outcome == "attacker":
 		_resolve_clash(attacker, defender, tech_atk)
 	elif outcome == "defender":
 		_resolve_clash(defender, attacker, tech_def)
+
+
+func _is_online_match() -> bool:
+	if not is_inside_tree() or not get_tree() or not get_tree().root:
+		return false
+	var nm: Node = get_tree().root.get_node_or_null("NetworkManager")
+	return nm != null and bool(nm.call("is_online")) and bool(nm.call("has_remote_peer"))
+
+
+func _is_match_host() -> bool:
+	if not is_inside_tree() or not get_tree() or not get_tree().root:
+		return true
+	var nm: Node = get_tree().root.get_node_or_null("NetworkManager")
+	return nm == null or bool(nm.call("is_match_host"))
+
+
+func _process_online_clash_sync(real_delta: float) -> void:
+	_net_sync_timer += real_delta
+	if _net_sync_timer < 0.06:
+		return
+	_net_sync_timer = 0.0
+	var local_fighter: Node3D = attacker if (attacker and attacker.get("is_player")) else defender
+	var local_ki: float = float(local_fighter.get("current_ki")) if (local_fighter and local_fighter.get("current_ki") != null) else 0.0
+	CombatActionBus.emit_action(CombatActionBus.BEAM_CLASH_PUSH, {
+		"push": _net_push_accum,
+		"ki": local_ki,
+		"desist": _player_desist_timer >= 0.40
+	})
+	_net_push_accum = 0.0
+	if _is_match_host():
+		CombatActionBus.emit_action(CombatActionBus.BEAM_CLASH_SYNC, {
+			"ratio": clash_ratio
+		})
+
+
+func apply_remote_clash_push(push_delta: float, remote_ki: float, remote_desisted: bool) -> void:
+	if not is_active:
+		return
+	var remote_fighter: Node3D = defender if (attacker and attacker.get("is_player")) else attacker
+	if remote_fighter and is_instance_valid(remote_fighter):
+		remote_fighter.set("current_ki", remote_ki)
+	_remote_desisted = remote_desisted
+	if push_delta > 0.0:
+		if remote_fighter == attacker:
+			clash_ratio = maxf(clash_ratio - push_delta, CLASH_WIN_ATK_RATIO)
+		else:
+			clash_ratio = minf(clash_ratio + push_delta, CLASH_WIN_DEF_RATIO)
+
+
+func apply_host_clash_sync(host_ratio: float) -> void:
+	if not is_active or _is_match_host():
+		return
+	clash_ratio = lerpf(clash_ratio, clampf(host_ratio, CLASH_WIN_ATK_RATIO, CLASH_WIN_DEF_RATIO), 0.55)
+
+
+func apply_host_clash_result(winner_is_host: bool, winning_tech_name: String) -> void:
+	if not is_active:
+		return
+	_resolving_from_network = true
+	var local_is_host: bool = _is_match_host()
+	var local_won: bool = (winner_is_host == local_is_host)
+	var local_f: Node3D = attacker if (attacker and attacker.get("is_player")) else defender
+	var remote_f: Node3D = defender if local_f == attacker else attacker
+	if local_won:
+		_resolve_clash(local_f, remote_f, winning_tech_name)
+	else:
+		_resolve_clash(remote_f, local_f, winning_tech_name)
 
 
 func _process_ai_resistance(real_delta: float) -> void:
@@ -495,6 +575,13 @@ func _resolve_clash(winner: Node3D, loser: Node3D, winning_tech: String) -> void
 	if defender and is_instance_valid(defender) and defender.has_method("set"):
 		defender.set("is_in_beam_clash", false)
 	Engine.time_scale = 1.0
+
+	if _is_online_match() and _is_match_host() and not _resolving_from_network:
+		var host_won: bool = (winner != null and is_instance_valid(winner) and bool(winner.get("is_player")))
+		CombatActionBus.emit_action(CombatActionBus.BEAM_CLASH_RESULT, {
+			"winner_is_host": host_won,
+			"tech": winning_tech
+		})
 
 	print("[BeamClash] 💥 ¡CHOQUE RESUELTO! Vencedor: %s con %s" % [
 		winner.name if winner else "None", winning_tech

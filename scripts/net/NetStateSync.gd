@@ -314,6 +314,59 @@ func _on_remote_action_received(action_id: StringName, payload: Dictionary) -> v
 		CombatActionBus.PUNCH:
 			if _remote_fighter.procedural_animator and _remote_fighter.procedural_animator.has_method("trigger_melee_swing"):
 				_remote_fighter.procedural_animator.trigger_melee_swing(int(payload.get("hand", 0)))
+		CombatActionBus.SUPER_FIRE:
+			_trigger_remote_super_fire(payload)
+		CombatActionBus.BEAM_CLASH_PUSH:
+			var bc: Node = _find_active_beam_clash()
+			if bc and bc.has_method("apply_remote_clash_push"):
+				bc.call("apply_remote_clash_push", float(payload.get("push", 0.0)), float(payload.get("ki", 0.0)), bool(payload.get("desist", false)))
+		CombatActionBus.BEAM_CLASH_SYNC:
+			var bc: Node = _find_active_beam_clash()
+			if bc and bc.has_method("apply_host_clash_sync"):
+				bc.call("apply_host_clash_sync", float(payload.get("ratio", 0.5)))
+		CombatActionBus.BEAM_CLASH_RESULT:
+			var bc: Node = _find_active_beam_clash()
+			if bc and bc.has_method("apply_host_clash_result"):
+				bc.call("apply_host_clash_result", bool(payload.get("winner_is_host", true)), String(payload.get("tech", "Kamehameha")))
+		CombatActionBus.MATCH_FINISH:
+			_apply_remote_match_finish(payload)
+
+
+func _find_active_beam_clash() -> Node:
+	if not is_inside_tree() or not get_tree() or not get_tree().current_scene:
+		return null
+	var bc: Node = get_tree().current_scene.find_child("BeamClashController", true, false)
+	if bc and is_instance_valid(bc):
+		return bc
+	return get_tree().current_scene.find_child("GenkidamaStruggleController", true, false)
+
+
+func _trigger_remote_super_fire(payload: Dictionary) -> void:
+	var tech_name: String = String(payload.get("tech", "Kamehameha"))
+	var col_arr: Variant = payload.get("col", null)
+	var col: Color = Color(0.2, 0.75, 1.0, 1.0)
+	if col_arr is Array and col_arr.size() >= 3:
+		col = Color(float(col_arr[0]), float(col_arr[1]), float(col_arr[2]), float(col_arr[3]) if col_arr.size() >= 4 else 1.0)
+	var dmg: float = float(payload.get("dmg", 1800.0))
+	var tier_level: int = int(payload.get("tier", 3))
+	var aim_arr: Variant = payload.get("aim", null)
+	var aim_dir: Vector3 = Vector3.ZERO
+	if aim_arr is Array and aim_arr.size() >= 3:
+		aim_dir = Vector3(float(aim_arr[0]), float(aim_arr[1]), float(aim_arr[2]))
+	if _remote_fighter.has_method("start_super_beam_sequence"):
+		_remote_fighter.start_super_beam_sequence(tech_name, col, dmg, tier_level, aim_dir)
+
+
+func _apply_remote_match_finish(payload: Dictionary) -> void:
+	if _local_fighter.is_match_over or _remote_fighter.is_match_over:
+		return
+	var remote_won: bool = bool(payload.get("winner_is_local", true))
+	var tech_name: String = String(payload.get("tech", "FINISHER ZENKAI"))
+	var winner: CharacterInstance = _remote_fighter if remote_won else _local_fighter
+	var loser: CharacterInstance = _local_fighter if remote_won else _remote_fighter
+	winner.set("_applying_remote_ko", true)
+	winner.trigger_zenkai_match_finish(winner, loser, tech_name)
+	winner.set("_applying_remote_ko", false)
 
 
 func _force_remote_transformation(index: int) -> void:

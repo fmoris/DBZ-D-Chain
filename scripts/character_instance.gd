@@ -37,6 +37,7 @@ var is_comeback_zenkai: bool = false # Si es true, el Zenkai se activó por remo
 var zenkai_source: String = "" # "dominance", "comeback" o ""
 var is_in_furia: bool = false # Comeback: se activa si >30% atrás en BP (+100% Ki recarga, x2 BP)
 var is_match_over: bool = false
+var _applying_remote_ko: bool = false
 var has_used_determination: bool = false
 var active_dramatic_buffs: Dictionary = {}
 var permanent_dramatic_bonuses: Dictionary = {}
@@ -3455,6 +3456,12 @@ func execute_finisher_hit(power: Resource) -> void:
 func trigger_zenkai_match_finish(winner: Node3D, loser: Node3D, tech_name: String) -> void:
 	if is_match_over:
 		return
+	if _is_online_match() and not _applying_remote_ko:
+		var winner_is_local: bool = (winner != null and is_instance_valid(winner) and winner.has_method("is_local_human") and winner.is_local_human())
+		CombatActionBus.emit_action(CombatActionBus.MATCH_FINISH, {
+			"winner_is_local": winner_is_local,
+			"tech": tech_name
+		})
 	Engine.time_scale = 1.0
 	is_match_over = true
 	is_charging_super = false
@@ -5640,6 +5647,14 @@ func start_super_beam_sequence(tech_name: String, col: Color, dmg: float, tier_l
 		active_beam_sequence = null
 	if is_in_beam_sequence and opp_seq != null and is_instance_valid(opp_seq):
 		if int(opp_seq.get("state")) == 0: # SuperBeamSequenceController.BeamState.ADVANCING_BULLET_TIME
+			if is_local_human() and _is_online_match():
+				CombatActionBus.emit_action(CombatActionBus.SUPER_FIRE, {
+					"tech": tech_name,
+					"col": [col.r, col.g, col.b, col.a],
+					"dmg": dmg,
+					"tier": tier_level,
+					"aim": [aim_dir.x, aim_dir.y, aim_dir.z]
+				})
 			opp_seq._trigger_beam_clash(self, tech_name, col, dmg)
 			return
 		elif int(opp_seq.get("state")) >= 2:
@@ -5656,6 +5671,15 @@ func start_super_beam_sequence(tech_name: String, col: Color, dmg: float, tier_l
 		is_in_bullet_time = false
 	if is_in_beam_sequence or is_in_bullet_time:
 		return
+
+	if is_local_human() and _is_online_match():
+		CombatActionBus.emit_action(CombatActionBus.SUPER_FIRE, {
+			"tech": tech_name,
+			"col": [col.r, col.g, col.b, col.a],
+			"dmg": dmg,
+			"tier": tier_level,
+			"aim": [aim_dir.x, aim_dir.y, aim_dir.z]
+		})
 
 	is_in_beam_sequence = true
 	is_firing_beam = true

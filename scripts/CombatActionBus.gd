@@ -24,6 +24,10 @@ const MENU := &"MENU"
 const BEAM_HOLD := &"BEAM_HOLD"
 const BEAM_DEFLECT := &"BEAM_DEFLECT"
 const BEAM_BLOCK := &"BEAM_BLOCK"
+const BEAM_CLASH_PUSH := &"BEAM_CLASH_PUSH"
+const BEAM_CLASH_SYNC := &"BEAM_CLASH_SYNC"
+const BEAM_CLASH_RESULT := &"BEAM_CLASH_RESULT"
+const MATCH_FINISH := &"MATCH_FINISH"
 
 
 func emit_action(action_id: StringName, payload: Dictionary = {}) -> void:

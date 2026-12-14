@@ -1,6 +1,17 @@
 {
-  "current_version": "v0.9.1",
+  "current_version": "v0.9.2",
   "versions": [
+    {
+      "version": "v0.9.2",
+      "date": "2026-12-14",
+      "title": "Online Fase 2A: Súper Poderes, Choque de Haces 1v1 y K.O. Zenkai Sincronizado",
+      "changes": [
+        "Súper Poderes sincronizados en Online 1v1 (Kamehameha, Final Flash, Galick Gun, Big Bang y Genkidama con Bullet-Time y defensas).",
+        "Choque de Haces (Beam Clash) 1v1 humano vs humano sin IA: empuje real sincronizado y barra autoritativa del Host.",
+        "K.O. Zenkai y pantalla de Victoria/Derrota sincronizados en ambos dispositivos con retorno automático al Menú Principal.",
+        "Fix de Ki Blasts remotos (color leído desde PowerData) y eliminación total de la IA durante combates online."
+      ]
+    },
     {
       "version": "v0.9.1",
       "date": "2026-12-14",
