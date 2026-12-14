@@ -129,8 +129,11 @@ var aura_flame_alpha_mult: float = DEFAULT_AURA_FLAME_ALPHA_MULT
 var aura_lightning_alpha_mult: float = DEFAULT_AURA_LIGHTNING_ALPHA_MULT
 var aura_fp_center_clear: float = 0.0
 
+enum ControlMode { LOCAL_HUMAN = 0, REMOTE_HUMAN = 1, AI = 2 }
+
 # Variables para seguimiento de jugador y prevención de clipping
 var is_player: bool = false
+var control_mode: int = ControlMode.AI
 var skeleton: Skeleton3D = null
 const ProceduralCombatAnimatorClass = preload("res://scripts/ProceduralCombatAnimator.gd")
 var procedural_animator: RefCounted = null
@@ -153,6 +156,42 @@ func get_spatial_root() -> Node3D:
 		if p is Node3D and p is XROrigin3D:
 			return p
 	return self
+
+
+func is_local_human() -> bool:
+	return control_mode == ControlMode.LOCAL_HUMAN
+
+
+func is_remote_human() -> bool:
+	return control_mode == ControlMode.REMOTE_HUMAN
+
+
+func is_ai_controlled() -> bool:
+	return control_mode == ControlMode.AI
+
+
+func _is_online_match() -> bool:
+	if not is_inside_tree() or not get_tree() or not get_tree().root:
+		return false
+	var nm: Node = get_tree().root.get_node_or_null("NetworkManager")
+	return nm != null and bool(nm.call("is_online"))
+
+
+func set_control_mode(mode: int) -> void:
+	control_mode = mode
+	var ai_node: Node = cached_ai_controller if (cached_ai_controller and is_instance_valid(cached_ai_controller)) else get_node_or_null("CombatAIController")
+	if mode == ControlMode.REMOTE_HUMAN:
+		is_blocking = false
+		is_charging_ki = false
+		if ai_node and is_instance_valid(ai_node):
+			ai_node.set("enabled", false)
+			ai_node.set_physics_process(false)
+			ai_node.set_process(false)
+			ai_node.queue_free()
+		cached_ai_controller = null
+	elif ai_node and is_instance_valid(ai_node):
+		ai_node.set("enabled", mode == ControlMode.AI)
+		ai_node.set_physics_process(mode == ControlMode.AI)
 
 # Índices óseos para Cinemática Inversa (IK) de brazos en 1ra persona y NPCs
 var left_arm_idx: int = -1
@@ -321,6 +360,18 @@ var _revert_zenkai_grace_timer: float = 0.0
 
 
 func _ready() -> void:
+	var parent_is_xr: bool = get_parent() is XROrigin3D
+	if parent_is_xr and not CombatPracticeConfig.selected_player_char_path.is_empty():
+		var p_res: Resource = load(CombatPracticeConfig.selected_player_char_path)
+		if p_res is CharacterData:
+			character_data = p_res
+	elif not parent_is_xr and not CombatPracticeConfig.selected_enemy_char_path.is_empty():
+		var net_mgr: Node = get_tree().root.get_node_or_null("NetworkManager") if (get_tree() and get_tree().root) else null
+		if not net_mgr or not bool(net_mgr.call("is_online")):
+			var e_res: Resource = load(CombatPracticeConfig.selected_enemy_char_path)
+			if e_res is CharacterData:
+				character_data = e_res
+
 	if character_data:
 		setup_character()
 	if is_player:
@@ -472,6 +523,12 @@ func setup_character() -> void:
 	emit_signal("dramatic_buffs_changed")
 	
 	is_player = get_parent() is XROrigin3D
+	if is_player:
+		control_mode = ControlMode.LOCAL_HUMAN
+	elif _is_online_match() or control_mode == ControlMode.REMOTE_HUMAN:
+		control_mode = ControlMode.REMOTE_HUMAN
+	else:
+		control_mode = ControlMode.AI
 	
 	aura_opacity_mult = DEFAULT_AURA_OPACITY_MULT
 	aura_flame_alpha_mult = DEFAULT_AURA_FLAME_ALPHA_MULT
@@ -545,18 +602,25 @@ func setup_character() -> void:
 					if ragdoll_simulator:
 						ragdoll_simulator.physical_bones_stop_simulation()
 
-					# 3. Inicializar Inteligencia Artificial de Combate (CombatAIController)
+					# 3. Inicializar Inteligencia Artificial de Combate (solo en modo Offline vs IA)
 					var ai_ctrl = get_node_or_null("CombatAIController")
-					if not ai_ctrl:
-						var ai_script = load("res://scripts/CombatAIController.gd")
-						if ai_script:
-							ai_ctrl = Node.new()
-							ai_ctrl.name = "CombatAIController"
-							ai_ctrl.set_script(ai_script)
-							add_child(ai_ctrl)
-					cached_ai_controller = ai_ctrl
-					if cached_ai_controller and is_instance_valid(cached_ai_controller):
-						cached_ai_controller.set("enabled", true)
+					if is_ai_controlled() and not _is_online_match():
+						if not ai_ctrl:
+							var ai_script = load("res://scripts/CombatAIController.gd")
+							if ai_script:
+								ai_ctrl = Node.new()
+								ai_ctrl.name = "CombatAIController"
+								ai_ctrl.set_script(ai_script)
+								add_child(ai_ctrl)
+						cached_ai_controller = ai_ctrl
+						if cached_ai_controller and is_instance_valid(cached_ai_controller):
+							cached_ai_controller.set("enabled", true)
+					else:
+						if ai_ctrl and is_instance_valid(ai_ctrl):
+							ai_ctrl.set("enabled", false)
+							ai_ctrl.set_physics_process(false)
+							ai_ctrl.queue_free()
+						cached_ai_controller = null
 			_disable_frustum_culling_in_children(body_mesh_instance)
 			_current_body_model_path = character_data.body_model_path
 			_apply_model_variant_visibility(_current_body_model_path)
@@ -937,10 +1001,12 @@ func swap_character_data(new_data: CharacterData) -> void:
 
 	character_data = new_data
 	setup_character()
-	if not is_player and cached_ai_controller and is_instance_valid(cached_ai_controller):
+	if is_ai_controlled() and cached_ai_controller and is_instance_valid(cached_ai_controller):
 		cached_ai_controller.set("enabled", true)
 		if cached_ai_controller.has_method("reset_ai_for_character"):
 			cached_ai_controller.reset_ai_for_character()
+	elif cached_ai_controller and is_instance_valid(cached_ai_controller):
+		cached_ai_controller.set("enabled", false)
 
 
 func _exit_tree() -> void:
@@ -2438,6 +2504,8 @@ func trigger_limit_break_transformation(leader: Node3D, allow_during_sequence: b
 	# Jugador nunca auto-transforma: redirigir a oferta manual
 	if is_player:
 		return _offer_player_limit_break(leader, allow_during_sequence)
+	if not is_ai_controlled() or _is_online_match():
+		return false
 	if CombatPracticeConfig.is_dummy_opponent():
 		return false
 	if _is_limit_break_running or is_match_over:
@@ -3013,6 +3081,8 @@ func transform_to(index: int, allow_during_sequence: bool = false) -> void:
 					emit_signal("power_unlocked", power.power_name)
 
 		emit_signal("transformed", trans)
+		if is_local_human():
+			CombatActionBus.emit_action(CombatActionBus.TRANSFORM, {"index": index, "form": trans.form_name})
 		if trans.get("body_model_path") != null and trans.body_model_path != "":
 			_swap_body_mesh_for_path(trans.body_model_path)
 		_notify_stats()

@@ -12,6 +12,8 @@ var _selected_index: int = 0 # 0 = Revancha, 1 = Menú
 var _prev_confirm: bool = true # Arranca true para exigir soltar botón antes de confirmar
 var _prev_stick_dir: int = 0
 var _input_grace_timer: float = 0.65
+var _auto_return_timer: float = 8.0
+var _returning_to_title: bool = false
 
 var _left_ctrl: XRController3D = null
 var _right_ctrl: XRController3D = null
@@ -205,6 +207,14 @@ func _position_in_front_of_camera() -> void:
 
 
 func _process(delta: float) -> void:
+	if _returning_to_title:
+		return
+
+	_auto_return_timer -= delta
+	if _auto_return_timer <= 0.0:
+		_return_to_title_menu()
+		return
+
 	if _input_grace_timer > 0.0:
 		_input_grace_timer -= delta
 		return
@@ -232,13 +242,25 @@ func _process(delta: float) -> void:
 
 
 func _execute_selected() -> void:
-	if _selected_index == 0:
+	var nm: Node = get_tree().root.get_node_or_null("NetworkManager") if (get_tree() and get_tree().root) else null
+	var is_online: bool = nm != null and bool(nm.call("is_online"))
+	if _selected_index == 0 and not is_online:
 		get_tree().reload_current_scene()
 	else:
-		var menu: Node = get_tree().current_scene.find_child("VRInGameMenu", true, false) if get_tree().current_scene else null
-		queue_free()
-		if menu and menu.has_method("toggle_menu"):
-			menu.toggle_menu()
+		_return_to_title_menu()
+
+
+func _return_to_title_menu() -> void:
+	if _returning_to_title or not is_inside_tree() or not get_tree():
+		return
+	_returning_to_title = true
+	var nm: Node = get_tree().root.get_node_or_null("NetworkManager") if get_tree().root else null
+	if nm and nm.has_method("disconnect_online"):
+		nm.call("disconnect_online")
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	CombatPracticeConfig.skip_title_splash_once = true
+	get_tree().change_scene_to_file("res://title_screen.tscn")
 
 
 func _fmt_num(n: int) -> String:

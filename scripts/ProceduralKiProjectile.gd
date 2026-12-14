@@ -175,6 +175,13 @@ func _physics_process(delta: float) -> void:
 					call_deferred("_trigger_explosion", collision.position, collider)
 					return
 		else:
+			# --- B0. IMPACTO CON DIANA / PANEL INTERACTIVO 3D (Menú de Inicio / Character Select) ---
+			if collider.has_method("on_ki_blast_hit"):
+				is_dead = true
+				collider.on_ki_blast_hit(collision.position, tier >= ProjectileTier.CHARGED, speed_velocity.normalized())
+				call_deferred("_trigger_explosion", collision.position, null)
+				return
+
 			# --- B. IMPACTO CON PERSONAJE O ENTORNO ---
 			var is_char_hit: bool = collider.has_method("take_hit") or (collider.get_parent() != null and collider.get_parent().has_method("take_hit"))
 			# Evitar autodetonación contra pared/roca en los primeros 0.08s al disparar de espaldas al muro
