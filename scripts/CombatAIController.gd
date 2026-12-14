@@ -79,10 +79,21 @@ var snd_aura: AudioStream = null
 var snd_ki_blast: AudioStream = null
 
 
+func _is_online_match() -> bool:
+	if not is_inside_tree() or not get_tree() or not get_tree().root:
+		return false
+	var nm: Node = get_tree().root.get_node_or_null("NetworkManager")
+	return nm != null and bool(nm.call("is_online"))
+
+
 func _ready() -> void:
 	host = get_parent() as CharacterInstance
-	if not host:
+	if not host or _is_online_match() or (host.has_method("is_ai_controlled") and not host.is_ai_controlled()):
+		enabled = false
 		set_physics_process(false)
+		set_process(false)
+		if _is_online_match():
+			queue_free()
 		return
 
 	# Configurar reproductor de audio 3D para la IA
@@ -106,7 +117,9 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not enabled or not host or not is_instance_valid(host) or bool(host.get("is_match_over")) or DramaticDirector.is_dramatic_pause_active:
 		return
-	if host.has_method("is_ai_controlled") and not host.is_ai_controlled():
+	if _is_online_match() or (host.has_method("is_ai_controlled") and not host.is_ai_controlled()):
+		enabled = false
+		set_physics_process(false)
 		return
 
 	if CombatPracticeConfig.is_dummy_opponent():

@@ -170,10 +170,28 @@ func is_ai_controlled() -> bool:
 	return control_mode == ControlMode.AI
 
 
+func _is_online_match() -> bool:
+	if not is_inside_tree() or not get_tree() or not get_tree().root:
+		return false
+	var nm: Node = get_tree().root.get_node_or_null("NetworkManager")
+	return nm != null and bool(nm.call("is_online"))
+
+
 func set_control_mode(mode: int) -> void:
 	control_mode = mode
-	if cached_ai_controller and is_instance_valid(cached_ai_controller):
-		cached_ai_controller.set("enabled", mode == ControlMode.AI)
+	var ai_node: Node = cached_ai_controller if (cached_ai_controller and is_instance_valid(cached_ai_controller)) else get_node_or_null("CombatAIController")
+	if mode == ControlMode.REMOTE_HUMAN:
+		is_blocking = false
+		is_charging_ki = false
+		if ai_node and is_instance_valid(ai_node):
+			ai_node.set("enabled", false)
+			ai_node.set_physics_process(false)
+			ai_node.set_process(false)
+			ai_node.queue_free()
+		cached_ai_controller = null
+	elif ai_node and is_instance_valid(ai_node):
+		ai_node.set("enabled", mode == ControlMode.AI)
+		ai_node.set_physics_process(mode == ControlMode.AI)
 
 # Índices óseos para Cinemática Inversa (IK) de brazos en 1ra persona y NPCs
 var left_arm_idx: int = -1
@@ -507,7 +525,9 @@ func setup_character() -> void:
 	is_player = get_parent() is XROrigin3D
 	if is_player:
 		control_mode = ControlMode.LOCAL_HUMAN
-	elif control_mode != ControlMode.REMOTE_HUMAN:
+	elif _is_online_match() or control_mode == ControlMode.REMOTE_HUMAN:
+		control_mode = ControlMode.REMOTE_HUMAN
+	else:
 		control_mode = ControlMode.AI
 	
 	aura_opacity_mult = DEFAULT_AURA_OPACITY_MULT
@@ -582,18 +602,25 @@ func setup_character() -> void:
 					if ragdoll_simulator:
 						ragdoll_simulator.physical_bones_stop_simulation()
 
-					# 3. Inicializar Inteligencia Artificial de Combate (CombatAIController)
+					# 3. Inicializar Inteligencia Artificial de Combate (solo en modo Offline vs IA)
 					var ai_ctrl = get_node_or_null("CombatAIController")
-					if not ai_ctrl:
-						var ai_script = load("res://scripts/CombatAIController.gd")
-						if ai_script:
-							ai_ctrl = Node.new()
-							ai_ctrl.name = "CombatAIController"
-							ai_ctrl.set_script(ai_script)
-							add_child(ai_ctrl)
-					cached_ai_controller = ai_ctrl
-					if cached_ai_controller and is_instance_valid(cached_ai_controller):
-						cached_ai_controller.set("enabled", true)
+					if is_ai_controlled() and not _is_online_match():
+						if not ai_ctrl:
+							var ai_script = load("res://scripts/CombatAIController.gd")
+							if ai_script:
+								ai_ctrl = Node.new()
+								ai_ctrl.name = "CombatAIController"
+								ai_ctrl.set_script(ai_script)
+								add_child(ai_ctrl)
+						cached_ai_controller = ai_ctrl
+						if cached_ai_controller and is_instance_valid(cached_ai_controller):
+							cached_ai_controller.set("enabled", true)
+					else:
+						if ai_ctrl and is_instance_valid(ai_ctrl):
+							ai_ctrl.set("enabled", false)
+							ai_ctrl.set_physics_process(false)
+							ai_ctrl.queue_free()
+						cached_ai_controller = null
 			_disable_frustum_culling_in_children(body_mesh_instance)
 			_current_body_model_path = character_data.body_model_path
 			_apply_model_variant_visibility(_current_body_model_path)
@@ -2477,6 +2504,8 @@ func trigger_limit_break_transformation(leader: Node3D, allow_during_sequence: b
 	# Jugador nunca auto-transforma: redirigir a oferta manual
 	if is_player:
 		return _offer_player_limit_break(leader, allow_during_sequence)
+	if not is_ai_controlled() or _is_online_match():
+		return false
 	if CombatPracticeConfig.is_dummy_opponent():
 		return false
 	if _is_limit_break_running or is_match_over:
