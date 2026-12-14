@@ -28,6 +28,7 @@ var _pending_is_host: bool = false
 var _pending_remote_char_key: String = ""
 var _pending_stage_path: String = ""
 var _last_scene_id: int = 0
+var _disconnect_return_pending: bool = false
 
 
 func _ready() -> void:
@@ -148,6 +149,39 @@ func _on_peer_left(_peer_id: int) -> void:
 	_ensure_fighter_refs()
 	if _remote_fighter and is_instance_valid(_remote_fighter) and _remote_fighter.is_inside_tree():
 		_remote_fighter.set_control_mode(CharacterInstance.ControlMode.AI)
+
+	if _disconnect_return_pending or not is_inside_tree() or not get_tree():
+		return
+	var cur_scene: Node = get_tree().current_scene
+	if cur_scene == null or not is_instance_valid(cur_scene):
+		return
+	var cur_path: String = String(cur_scene.scene_file_path)
+	if cur_path.is_empty() or cur_path == "res://title_screen.tscn":
+		return
+
+	_disconnect_return_pending = true
+	Engine.time_scale = 1.0
+	var dd: Node = cur_scene.find_child("DramaticDirector", true, false)
+	if dd and dd.has_method("show_center_prompt"):
+		dd.show_center_prompt("RIVAL DESCONECTADO", "Volviendo al menú principal...", Color(1.0, 0.45, 0.22), 1.8)
+
+	var tw: Tween = create_tween()
+	if tw:
+		tw.tween_interval(1.8)
+		tw.tween_callback(_finish_disconnect_return_to_title)
+	else:
+		call_deferred("_finish_disconnect_return_to_title")
+
+
+func _finish_disconnect_return_to_title() -> void:
+	_disconnect_return_pending = false
+	if not is_inside_tree() or not get_tree():
+		return
+	NetworkManager.disconnect_online()
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	CombatPracticeConfig.skip_title_splash_once = true
+	get_tree().change_scene_to_file("res://title_screen.tscn")
 
 
 func _apply_character_key(fighter: CharacterInstance, char_key: String) -> void:

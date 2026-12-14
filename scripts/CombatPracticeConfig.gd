@@ -11,6 +11,7 @@ static var passive_dummy_opponent: bool = false
 static var no_power_cooldown: bool = false
 static var selected_player_char_path: String = ""
 static var selected_enemy_char_path: String = ""
+static var skip_title_splash_once: bool = false
 
 
 static func set_selected_fighters(player_path: String, enemy_path: String = "") -> void:

@@ -123,7 +123,11 @@ func _ready() -> void:
 
 	call_deferred("_cache_xr_refs")
 	call_deferred("_bind_network_signals")
-	_enter_stage(ScreenStage.BRAND_SPLASH)
+	if CombatPracticeConfig.skip_title_splash_once:
+		CombatPracticeConfig.skip_title_splash_once = false
+		_enter_stage(ScreenStage.MAIN_MENU)
+	else:
+		_enter_stage(ScreenStage.BRAND_SPLASH)
 
 
 func _should_bypass_intro() -> bool:
