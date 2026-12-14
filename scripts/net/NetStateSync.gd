@@ -23,6 +23,11 @@ var _remote_target_yaw: float = 0.0
 var _has_remote_pose: bool = false
 var _client_spawn_flipped: bool = false
 var _last_remote_trans_idx: int = -1
+var _pending_match_ready: bool = false
+var _pending_is_host: bool = false
+var _pending_remote_char_key: String = ""
+var _pending_stage_path: String = ""
+var _last_scene_id: int = 0
 
 
 func _ready() -> void:
@@ -40,8 +45,14 @@ func _physics_process(delta: float) -> void:
 		return
 
 	_ensure_fighter_refs()
-	if not _local_fighter or not _remote_fighter:
+	if not _fighters_ready():
 		return
+
+	if _pending_match_ready:
+		_pending_match_ready = false
+		_apply_match_ready(_pending_is_host, _pending_remote_char_key, _pending_stage_path)
+		if not _fighters_ready():
+			return
 
 	# Interpolación suave a 90 FPS del rival remoto
 	if _has_remote_pose:
@@ -57,24 +68,54 @@ func _physics_process(delta: float) -> void:
 			_send_host_snapshot()
 
 
+func _fighters_ready() -> bool:
+	return (
+		_local_fighter != null
+		and is_instance_valid(_local_fighter)
+		and _local_fighter.is_inside_tree()
+		and _remote_fighter != null
+		and is_instance_valid(_remote_fighter)
+		and _remote_fighter.is_inside_tree()
+	)
+
+
 func _ensure_fighter_refs() -> void:
-	if _local_fighter and is_instance_valid(_local_fighter) and _remote_fighter and is_instance_valid(_remote_fighter):
-		return
 	var scene: Node = get_tree().current_scene if get_tree() else null
-	if not scene:
+	if scene == null or not is_instance_valid(scene) or not scene.is_inside_tree():
+		_local_fighter = null
+		_remote_fighter = null
+		return
+	var sid: int = scene.get_instance_id()
+	if sid != _last_scene_id:
+		_last_scene_id = sid
+		_local_fighter = null
+		_remote_fighter = null
+		_has_remote_pose = false
+		_client_spawn_flipped = false
+		_last_remote_trans_idx = -1
+	if _fighters_ready():
 		return
 	var p_node: Node = scene.find_child("PlayerCharacterInstance", true, false)
 	var e_node: Node = scene.find_child("EnemyCharacterInstance", true, false)
-	if p_node is CharacterInstance:
-		_local_fighter = p_node
-	if e_node is CharacterInstance:
-		_remote_fighter = e_node
+	_local_fighter = p_node as CharacterInstance if (p_node is CharacterInstance and p_node.is_inside_tree()) else null
+	_remote_fighter = e_node as CharacterInstance if (e_node is CharacterInstance and e_node.is_inside_tree()) else null
 
 
-func _on_match_ready(is_host: bool, remote_char_key: String, _stage_path: String) -> void:
+func _on_match_ready(is_host: bool, remote_char_key: String, stage_path: String) -> void:
+	_pending_is_host = is_host
+	_pending_remote_char_key = remote_char_key
+	_pending_stage_path = stage_path
 	_ensure_fighter_refs()
-	if not _local_fighter or not _remote_fighter:
-		call_deferred("_on_match_ready", is_host, remote_char_key, _stage_path)
+	if not _fighters_ready():
+		_pending_match_ready = true
+		return
+	_pending_match_ready = false
+	_apply_match_ready(is_host, remote_char_key, stage_path)
+
+
+func _apply_match_ready(is_host: bool, remote_char_key: String, _stage_path: String) -> void:
+	if not _fighters_ready():
+		_pending_match_ready = true
 		return
 
 	_remote_fighter.set_control_mode(CharacterInstance.ControlMode.REMOTE_HUMAN)
@@ -97,14 +138,15 @@ func _on_match_ready(is_host: bool, remote_char_key: String, _stage_path: String
 	var dd: Node = get_tree().current_scene.find_child("DramaticDirector", true, false) if (get_tree() and get_tree().current_scene) else null
 	if dd and dd.has_method("show_center_prompt"):
 		var role_txt: String = "HOST" if is_host else "CLIENTE"
-		dd.show_center_prompt("ONLINE 1v1 (%s)" % role_txt, "%s VS %s" % [NetworkManager.local_char_key, remote_char_key], 2.5, Color(0.2, 0.95, 1.0))
+		dd.show_center_prompt("ONLINE 1v1 (%s)" % role_txt, "%s VS %s" % [NetworkManager.local_char_key, remote_char_key], Color(0.2, 0.95, 1.0), 2.5)
 
 
 func _on_peer_left(_peer_id: int) -> void:
+	_pending_match_ready = false
 	_has_remote_pose = false
 	_client_spawn_flipped = false
 	_ensure_fighter_refs()
-	if _remote_fighter and is_instance_valid(_remote_fighter):
+	if _remote_fighter and is_instance_valid(_remote_fighter) and _remote_fighter.is_inside_tree():
 		_remote_fighter.set_control_mode(CharacterInstance.ControlMode.AI)
 
 
@@ -153,7 +195,7 @@ func _send_host_snapshot() -> void:
 
 func _on_remote_state_received(state: Dictionary) -> void:
 	_ensure_fighter_refs()
-	if not _remote_fighter:
+	if not _fighters_ready():
 		return
 
 	var p_arr: Variant = state.get("p", null)
@@ -189,7 +231,7 @@ func _on_host_snapshot_received(snap: Dictionary) -> void:
 	if NetworkManager.is_match_host():
 		return
 	_ensure_fighter_refs()
-	if not _local_fighter or not _remote_fighter:
+	if not _fighters_ready():
 		return
 
 	_remote_fighter.current_ki = float(snap.get("h_ki", _remote_fighter.current_ki))
@@ -206,6 +248,8 @@ func _on_local_combat_action(action_id: StringName, payload: Dictionary) -> void
 		return
 
 	_ensure_fighter_refs()
+	if not _fighters_ready():
+		return
 	var enriched: Dictionary = payload.duplicate()
 	if _local_fighter and action_id == CombatActionBus.KI_BLAST:
 		var root_node: Node3D = _local_fighter.get_spatial_root()
@@ -220,7 +264,7 @@ func _on_local_combat_action(action_id: StringName, payload: Dictionary) -> void
 
 func _on_remote_action_received(action_id: StringName, payload: Dictionary) -> void:
 	_ensure_fighter_refs()
-	if not _remote_fighter:
+	if not _fighters_ready():
 		return
 
 	match action_id:

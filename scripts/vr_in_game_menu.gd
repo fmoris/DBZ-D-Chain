@@ -54,9 +54,34 @@ func _ready() -> void:
 	visible = false
 	_build_scouter_menu_ui()
 	if NetworkManager:
-		NetworkManager.connection_state_changed.connect(func(_st: String, _det: String): _refresh_dynamic_labels())
-		NetworkManager.room_code_assigned.connect(func(_code: String): _refresh_dynamic_labels())
-		NetworkManager.ping_updated.connect(func(_rtt: int): _refresh_dynamic_labels())
+		NetworkManager.connection_state_changed.connect(_on_net_state_updated)
+		NetworkManager.room_code_assigned.connect(_on_net_code_updated)
+		NetworkManager.ping_updated.connect(_on_net_ping_updated)
+
+
+func _exit_tree() -> void:
+	if NetworkManager and is_instance_valid(NetworkManager):
+		if NetworkManager.connection_state_changed.is_connected(_on_net_state_updated):
+			NetworkManager.connection_state_changed.disconnect(_on_net_state_updated)
+		if NetworkManager.room_code_assigned.is_connected(_on_net_code_updated):
+			NetworkManager.room_code_assigned.disconnect(_on_net_code_updated)
+		if NetworkManager.ping_updated.is_connected(_on_net_ping_updated):
+			NetworkManager.ping_updated.disconnect(_on_net_ping_updated)
+
+
+func _on_net_state_updated(_st: String, _det: String) -> void:
+	if is_inside_tree():
+		_refresh_dynamic_labels()
+
+
+func _on_net_code_updated(_code: String) -> void:
+	if is_inside_tree():
+		_refresh_dynamic_labels()
+
+
+func _on_net_ping_updated(_rtt: int) -> void:
+	if is_inside_tree():
+		_refresh_dynamic_labels()
 
 
 func setup_references(xr_origin: Node3D, camera: Camera3D, left_ctrl: XRController3D, right_ctrl: XRController3D) -> void:

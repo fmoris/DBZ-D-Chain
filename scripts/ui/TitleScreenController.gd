@@ -883,6 +883,27 @@ func _get_network_manager() -> Node:
 	return null
 
 
+func _exit_tree() -> void:
+	_unbind_network_signals()
+
+
+func _unbind_network_signals() -> void:
+	if not _net_signals_bound:
+		return
+	_net_signals_bound = false
+	var nm: Node = _get_network_manager()
+	if not nm or not is_instance_valid(nm):
+		return
+	if nm.has_signal("room_code_assigned") and nm.is_connected("room_code_assigned", _on_net_room_code_assigned):
+		nm.disconnect("room_code_assigned", _on_net_room_code_assigned)
+	if nm.has_signal("peer_joined") and nm.is_connected("peer_joined", _on_net_peer_joined):
+		nm.disconnect("peer_joined", _on_net_peer_joined)
+	if nm.has_signal("connection_state_changed") and nm.is_connected("connection_state_changed", _on_net_state_changed):
+		nm.disconnect("connection_state_changed", _on_net_state_changed)
+	if nm.has_signal("public_rooms_received") and nm.is_connected("public_rooms_received", _on_net_public_rooms_received):
+		nm.disconnect("public_rooms_received", _on_net_public_rooms_received)
+
+
 func _bind_network_signals() -> void:
 	if _net_signals_bound:
 		return
@@ -1121,7 +1142,10 @@ func _handle_character_picked(idx: int) -> void:
 
 
 func _launch_selected_arena() -> void:
+	if current_stage == ScreenStage.LAUNCHING:
+		return
 	current_stage = ScreenStage.LAUNCHING
+	_unbind_network_signals()
 	_set_header("¡PREPARANDO COMBATE!", "Cargando arena...")
 	var tw: Tween = create_tween()
 	if tw:

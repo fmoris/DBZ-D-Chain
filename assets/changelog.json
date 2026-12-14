@@ -9,7 +9,8 @@
         "Nuevo modo Partida Rápida (Matchmaking automático global para jugar con desconocidos en 1 disparo).",
         "Nuevo Navegador de Salas Públicas 3D: ve salas abiertas (personaje y arena) y entra disparando sin escribir códigos.",
         "Salas Públicas visibles para todos + submenú Privada/Código/LAN para jugar con amigos específicos.",
-        "Servidor Relay en la nube (Render.com) actualizado con matchmaking automático y listado en vivo."
+        "Servidor Relay en la nube (Render.com) actualizado con matchmaking automático y listado en vivo.",
+        "Fix de estabilidad Online 1v1: eliminados crashes al transicionar desde el lobby a la arena en PC y Quest 3."
       ]
     },
     {
