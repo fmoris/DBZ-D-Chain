@@ -76,31 +76,31 @@ function Invoke-LauncherAction {
     switch ($Choice) {
         "1" {
             if ($IsNonInteractive) {
-                Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", $PreviewPs1, "-Title")
+                Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", "`"$PreviewPs1`"", "-Title")
                 Write-Host "[Launcher] Preview -Title lanzado en ventana independiente." -ForegroundColor Green
             } else { & $PreviewPs1 -Title }
         }
         "2" {
             if ($IsNonInteractive) {
-                Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", $PreviewPs1, "-Arena")
+                Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", "`"$PreviewPs1`"", "-Arena")
                 Write-Host "[Launcher] Preview -Arena lanzado en ventana independiente." -ForegroundColor Green
             } else { & $PreviewPs1 -Arena }
         }
         "3" {
             if ($IsNonInteractive) {
-                Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", $PreviewPs1, "-Kami")
+                Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", "`"$PreviewPs1`"", "-Kami")
                 Write-Host "[Launcher] Preview -Kami lanzado en ventana independiente." -ForegroundColor Green
             } else { & $PreviewPs1 -Kami }
         }
         "4" {
             if ($IsNonInteractive) {
-                Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", $PreviewPs1)
+                Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", "`"$PreviewPs1`"")
                 Write-Host "[Launcher] Zenkai Showcase lanzado en ventana independiente." -ForegroundColor Green
             } else { & $PreviewPs1 }
         }
         "5" {
             if ($IsNonInteractive) {
-                Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", $PreviewPs1, "-KiAura")
+                Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", "`"$PreviewPs1`"", "-KiAura")
                 Write-Host "[Launcher] Probador Aura Ki lanzado en ventana independiente." -ForegroundColor Green
             } else {
                 $sub = (Read-Host "  [A] Aura Ki  |  [H] HUD Melee").Trim().ToUpper()
@@ -109,29 +109,29 @@ function Invoke-LauncherAction {
         }
         "6" {
             Write-Host "[LAN] Abriendo Ventana 1 (Host GOKU) y Ventana 2 (Cliente VEGETA)..." -ForegroundColor Cyan
-            Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", $PreviewPs1, "-Arena", "-NetHost", "-NetChar", "GOKU", "-Resolution", "960x540")
+            Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", "`"$PreviewPs1`"", "-Arena", "-NetHost", "-NetChar", "GOKU", "-Resolution", "960x540")
             Start-Sleep -Seconds 2
-            Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", $PreviewPs1, "-Arena", "-NetJoin", "127.0.0.1", "-NetChar", "VEGETA", "-Resolution", "960x540")
+            Start-Process powershell.exe -ArgumentList @("-ExecutionPolicy", "Bypass", "-File", "`"$PreviewPs1`"", "-Arena", "-NetJoin", "127.0.0.1", "-NetChar", "VEGETA", "-Resolution", "960x540")
         }
         "7" {
-            Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", $RelayPs1, "-Port", "8765")
+            Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$RelayPs1`"", "-Port", "8765")
             Write-Host "[Relay] Servidor lanzado en ventana nueva (ws://127.0.0.1:8765)." -ForegroundColor Green
         }
         "8" {
             if ($IsNonInteractive) {
-                Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", $BuildApkPs1)
+                Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$BuildApkPs1`"")
                 Write-Host "[Build] build_apk.ps1 lanzado en ventana independiente (0 tokens)." -ForegroundColor Green
             } else { & $BuildApkPs1 }
         }
         "9" {
             if ($IsNonInteractive) {
-                Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", $BuildApkPs1, "-Fast")
+                Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$BuildApkPs1`"", "-Fast")
                 Write-Host "[Build] build_apk.ps1 -Fast lanzado en ventana independiente (0 tokens)." -ForegroundColor Green
             } else { & $BuildApkPs1 -Fast }
         }
         "10" {
             if ($IsNonInteractive) {
-                Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", $BuildExePs1)
+                Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$BuildExePs1`"")
                 Write-Host "[Build] build_exe.ps1 lanzado en ventana independiente (0 tokens)." -ForegroundColor Green
             } else { & $BuildExePs1 }
         }
@@ -152,7 +152,7 @@ function Invoke-LauncherAction {
         }
         "13" {
             if (Test-Path $BuildsDir) {
-                Start-Process explorer.exe $BuildsDir
+                Start-Process explorer.exe -ArgumentList @("`"$BuildsDir`"")
             }
         }
         default {

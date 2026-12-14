@@ -57,7 +57,7 @@ try {
                         Start-Process powershell.exe -ArgumentList @(
                             "-NoExit",
                             "-ExecutionPolicy", "Bypass",
-                            "-File", $BuildScript
+                            "-File", "`"$BuildScript`""
                         )
                     }
                 }
