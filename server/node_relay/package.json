@@ -1,0 +1,15 @@
+{
+  "name": "dbz-d-chain-relay",
+  "version": "1.0.0",
+  "description": "Lightweight 1v1 WebSocket room-code Relay server for DBZ: D-Chain (Quest 3 <-> PC)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}

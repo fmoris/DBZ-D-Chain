@@ -236,12 +236,7 @@ func _find_xr_nodes() -> void:
 
 
 func _should_open_menu_on_startup() -> bool:
-	if DisplayServer.get_name().to_lower().contains("headless"):
-		return false
-	for arg: String in OS.get_cmdline_user_args():
-		if arg.begins_with("--test-suite=") or arg.begins_with("--auto-test") or arg.begins_with("--zenkai-"):
-			return false
-	return true
+	return false
 
 
 func _process(delta: float) -> void:
@@ -2407,6 +2402,8 @@ func _process_hud_toggle(delta: float) -> void:
 # --- 6. MOVIMIENTO POR CASILLAS / PASOS DISCRETOS (Yu Yu Hakusho / DB Legends / Ajedrez) ---
 func _process_grid_step_movement(delta: float) -> void:
 	if not left_controller or not right_controller or not xr_origin:
+		return
+	if bool(xr_origin.get_meta("lock_locomotion", false)):
 		return
 
 	if step_cooldown > 0.0:
