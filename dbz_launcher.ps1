@@ -118,22 +118,16 @@ function Invoke-LauncherAction {
             Write-Host "[Relay] Servidor lanzado en ventana nueva (ws://127.0.0.1:8765)." -ForegroundColor Green
         }
         "8" {
-            if ($IsNonInteractive) {
-                Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$BuildApkPs1`"")
-                Write-Host "[Build] build_apk.ps1 lanzado en ventana independiente (0 tokens)." -ForegroundColor Green
-            } else { & $BuildApkPs1 }
+            Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$BuildApkPs1`"")
+            Write-Host "[Build] build_apk.ps1 lanzado en ventana independiente (0 tokens)." -ForegroundColor Green
         }
         "9" {
-            if ($IsNonInteractive) {
-                Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$BuildApkPs1`"", "-Fast")
-                Write-Host "[Build] build_apk.ps1 -Fast lanzado en ventana independiente (0 tokens)." -ForegroundColor Green
-            } else { & $BuildApkPs1 -Fast }
+            Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$BuildApkPs1`"", "-Fast")
+            Write-Host "[Build] build_apk.ps1 -Fast lanzado en ventana independiente (0 tokens)." -ForegroundColor Green
         }
         "10" {
-            if ($IsNonInteractive) {
-                Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$BuildExePs1`"")
-                Write-Host "[Build] build_exe.ps1 lanzado en ventana independiente (0 tokens)." -ForegroundColor Green
-            } else { & $BuildExePs1 }
+            Start-Process powershell.exe -ArgumentList @("-NoExit", "-ExecutionPolicy", "Bypass", "-File", "`"$BuildExePs1`"")
+            Write-Host "[Build] build_exe.ps1 lanzado en ventana independiente (0 tokens)." -ForegroundColor Green
         }
         "11" {
             Write-Host "[QA] Ejecutando test_title_screen.gd + test_online_net.gd..." -ForegroundColor Yellow
