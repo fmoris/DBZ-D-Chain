@@ -27,12 +27,16 @@
   - Rutas OpenXR canónicas: `/user/hand_tracker/left` y `/user/hand_tracker/right`. Escala métrica 1:1 en runtime.
 - **Changelog Obligatorio Antes de Compilar (APK / EXE):**
   - **SIEMPRE**, antes de preparar una compilación (APK o `.exe`) o cerrar un hito/release, actualizar `assets/changelog.json` añadiendo o actualizando la entrada de la **versión actual en la posición `0`** de `versions` (y `current_version`), de modo que el botón `📜 CHANGELOG` del menú principal muestre siempre primero los cambios de la versión actual seguidos del historial anterior.
-- **Compilación APK Fuera del Chat (0 Tokens) y Autorización Obligatoria para Envío a los Lentes:**
-  - El agente **NO** compila `builds/dbzvr.apk` ni ejecuta `adb install` dentro del chat (ahorro de tokens y tiempo de espera).
-  - En lugar de ejecutar el build en el chat, cuando un cambio esté listo para probar en Meta Quest 3 (o si el usuario pide generar el APK), el agente debe **entregarle la ruta/comando directo y la opción de dispararlo**:
-    1. **Manual (0 tokens):** doble clic en `d:\Mis Documentos\dbzvr\build_apk.bat` o ejecutar `& "d:\Mis Documentos\dbzvr\build_apk.ps1"`.
-    2. **Automático por hook:** ofrecer cerrar un `git commit` con el marcador `[apk]` para que `.agents/hooks.json` abra automáticamente la ventana independiente de Windows (`build_apk.ps1` + parada de Gradle daemon + confirmación interactiva `[S/N]` de `adb install`).
-  - **NUNCA** desplegar ni instalar el APK en los lentes sin autorización explícita del usuario. Cuando autorice, verificar `adb devices` primero.
+- **Launcher Unificado (`DBZ_Launcher.bat` / `dbz_launcher.ps1 -Action <1..13>`):**
+  - Todo el flujo operativo (previews PC `-Title`/`-Arena`/`-Kami`/Showcase, LAN 2 ventanas, servidor Relay, build APK Clean/Fast, build Windows `.exe`, tests headless y `adb devices`) se maneja desde `DBZ_Launcher.bat` (usuario, 0 tokens) y `dbz_launcher.ps1 -Action <n>` (agente).
+  - Cuando el agente deba lanzar previews o builds (`-Action 1..10, 13`), se abren en ventana externa independiente para gastar ~0 tokens; para verificación QA/ADB usa `-Action 11` (tests headless) y `-Action 12` (`adb devices`).
+- **Compilación APK / EXE Fuera del Chat (0 Tokens) y Autorización Obligatoria para Envío a los Lentes:**
+  - El agente **NO** compila `builds/dbz_d_chain.apk` ni `builds/pc/DBZ_D_Chain.exe` ni ejecuta `adb install` bloqueando el chat (ahorro de tokens y tiempo de espera).
+  - Opciones estándar para disparar builds fuera del chat:
+    1. **Manual (0 tokens):** doble clic en `d:\Mis Documentos\dbzvr\DBZ_Launcher.bat` (opciones `8` APK, `9` APK Fast, `10` EXE) o `build_apk.bat` / `build_exe.bat`.
+    2. **Por agente (ventana externa, ~0 tokens):** `& "d:\Mis Documentos\dbzvr\dbz_launcher.ps1" -Action 8` (o `9` / `10`).
+    3. **Automático por hook:** cerrar un `git commit` con `[apk]`, `[exe]` o `[all]` para que `.agents/hooks.json` abra automáticamente la ventana independiente correspondiente.
+  - **NUNCA** desplegar ni instalar el APK en los lentes sin autorización explícita del usuario. Cuando autorice, verificar `adb devices` primero (`-Action 12`).
 - **Informe Final Obligatorio:** concluir cada ciclo explicando qué cambió, dónde, por qué y la validación empírica realizada.
 - **Destilación Automática de Aprendizajes (Cero Regresiones Futuras):** cada vez que se descubra y resuelva un bug no trivial, una trampa de Godot/OpenXR o una nueva invariante de arquitectura, registrarla de inmediato en la sección `Invariantes Críticas` del Squad dueño (`.agents/squads/<squad>.md`) y en la memoria del repo (`memory/YYYY-MM-DD.md`).
 - **Ahorro de Tokens y Recordatorio Proactivo de Contexto:** al cerrar un hito/commit/APK, después de sesiones con muchas lecturas/imágenes o al detectar un cambio de Squad/dominio, recordar proactivamente al usuario cuándo conviene usar `/compact` (si sigue sobre el mismo bloque), cuándo abrir un chat nuevo (si cambia de dominio) y sugerir validar en Godot headless/escritorio y agrupar cambios en lote antes de compilar APK cuando ahorre tokens y tiempo.

@@ -6,11 +6,12 @@ Operar las herramientas de validación rápida en escritorio (sin APK), pruebas 
 ## Propiedad Exclusiva de Archivos
 - `zenkai_showcase.tscn`
 - `scripts/ZenkaiShowcaseViewer.gd`
+- `DBZ_Launcher.bat` & `dbz_launcher.ps1`
 - `run_desktop_preview.ps1`
-- `build_apk.ps1`
-- `build_apk.bat`
+- `build_apk.ps1` & `build_apk.bat`
+- `build_exe.ps1` & `build_exe.bat`
 - `.agents/hooks.json`
-- `.agents/hooks/trigger_apk_build.ps1` (SoT; Cursor llama el mismo vía `.cursor/hooks.json`)
+- `.agents/hooks/trigger_apk_build.ps1` & `.agents/hooks/trigger_exe_build.ps1` (SoT; Cursor llama los mismos vía `.cursor/hooks.json`)
 - `.cursor/hooks.json` (adaptador fino; no duplicar lógica)
 - `scripts/tests/CombatSequenceRunner.gd`
 - `scripts/tests/test_followup_overhaul.gd`
@@ -33,6 +34,7 @@ Operar las herramientas de validación rápida en escritorio (sin APK), pruebas 
 ## Invariantes Críticas
 - Todo cambio visual/animación/UI se valida primero en escritorio con `run_desktop_preview.ps1` antes de compilar APK.
 - **PC Play/Test ≠ Showcase:** combate jugable en PC = `run_desktop_preview.ps1 -Arena` o `-Play` (main scene + DesktopXRSimulator). Default sin flags abre `zenkai_showcase.tscn` (solo VFX/calibración de huesos).
+- **Launcher Unificado (`DBZ_Launcher.bat` / `dbz_launcher.ps1 -Action <1..13>`):** usar `-Action <n>` para previews/builds en ventana independiente (~0 tokens) y `-Action 11` / `12` para QA headless y ADB.
 - **Changelog Pre-Build Obligatorio (`assets/changelog.json`):** antes de compilar APK o `.exe` (o cerrar un hito con `[apk]`/`[exe]`/`[all]`), actualizar siempre `assets/changelog.json` dejando la versión actual en `versions[0]` y `current_version`. `build_apk.ps1` y `build_exe.ps1` muestran esta versión en el banner de build.
 - **Cero builds APK dentro del chat:** nunca ejecutar `--export-debug "Android"` ni `adb install` en el chat; en su lugar, entregar al usuario la ruta/comando (`d:\Mis Documentos\dbzvr\build_apk.bat` o `& "d:\Mis Documentos\dbzvr\build_apk.ps1"`) o ofrecerle cerrar el commit con `[apk]` para disparar `.agents/hooks.json`.
 - Todo export de APK (ejecutado vía `build_apk.ps1`) debe detener el Gradle daemon (`gradlew.bat --stop`) al terminar y limpiar `builds\.apk_build.lock` en `finally`.
