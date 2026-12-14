@@ -315,8 +315,11 @@ func _spawn_remote_ki_blast(payload: Dictionary) -> void:
 	var energy_color: Color = Color(1.0, 0.85, 0.25)
 	if _remote_fighter.current_transformation and _remote_fighter.current_transformation.aura_color != Color.BLACK:
 		energy_color = _remote_fighter.current_transformation.aura_color
-	elif _remote_fighter.character_data:
-		energy_color = _remote_fighter.character_data.base_aura_color
+	elif _remote_fighter.character_data and _remote_fighter.character_data.powers.size() > 0:
+		for p: PowerData in _remote_fighter.character_data.powers:
+			if p and p.gesture_trigger == "ki_blast":
+				energy_color = p.energy_color
+				break
 
 	var projectile_radius: float = 0.16 if is_charged else 0.06
 	var speed: float = 22.0 if is_charged else 28.0
