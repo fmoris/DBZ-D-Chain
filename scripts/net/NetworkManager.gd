@@ -16,6 +16,8 @@ signal remote_action_received(action_id: StringName, payload: Dictionary)
 signal host_snapshot_received(snapshot: Dictionary)
 signal room_code_assigned(room_code: String)
 signal ping_updated(rtt_ms: int)
+signal public_rooms_received(rooms: Array)
+signal quick_match_status_changed(searching: bool, detail: String)
 
 const DEFAULT_LAN_PORT: int = 7777
 const DEFAULT_RELAY_URL: String = "wss://dbz-d-chain.onrender.com"
@@ -37,7 +39,11 @@ var _enet_peer: ENetMultiplayerPeer = null
 var _ws_peer: WebSocketPeer = null
 var _ws_connected: bool = false
 var _ws_pending_create: bool = false
+var _ws_pending_create_public: bool = true
+var _ws_pending_host_name: String = ""
 var _ws_pending_join_code: String = ""
+var _ws_pending_list_rooms: bool = false
+var _ws_pending_quick_match: bool = false
 var _ping_timer: float = 0.0
 var _state_sync_node: Node = null
 
@@ -132,7 +138,7 @@ func join_lan(ip: String, port: int = DEFAULT_LAN_PORT, char_key: String = "VEGE
 	return OK
 
 
-func create_relay_room(server_url: String = "", char_key: String = "GOKU", stage_path: String = "") -> Error:
+func create_relay_room(server_url: String = "", char_key: String = "GOKU", stage_path: String = "", is_public: bool = true, host_name: String = "") -> Error:
 	disconnect_online()
 	local_char_key = char_key.to_upper()
 	if not stage_path.is_empty():
@@ -151,12 +157,80 @@ func create_relay_room(server_url: String = "", char_key: String = "GOKU", stage
 	net_role = NetRole.HOST
 	_ws_connected = false
 	_ws_pending_create = true
+	_ws_pending_create_public = is_public
+	_ws_pending_host_name = host_name if not host_name.is_empty() else local_char_key
 	_ws_pending_join_code = ""
+	_ws_pending_list_rooms = false
+	_ws_pending_quick_match = false
 	remote_peer_id = 0
 	room_code = ""
-	_set_status("CONNECTING_RELAY", "Creando sala en Relay...")
-	print("[NetworkManager] Conectando al Relay %s para crear sala..." % relay_url)
+	_set_status("CONNECTING_RELAY", "Creando sala %s en Relay..." % ("pública" if is_public else "privada"))
+	print("[NetworkManager] Conectando al Relay %s para crear sala (%s)..." % [relay_url, "PUBLICA" if is_public else "PRIVADA"])
 	return OK
+
+
+func fetch_public_rooms(server_url: String = "") -> Error:
+	if not server_url.is_empty():
+		relay_url = server_url
+	if transport_mode == TransportMode.RELAY_ROOM and _ws_peer != null and _ws_connected and remote_peer_id == 0:
+		_ws_send_json({"t": "list_rooms"})
+		return OK
+
+	disconnect_online()
+	_ws_peer = WebSocketPeer.new()
+	var err: Error = _ws_peer.connect_to_url(relay_url)
+	if err != OK:
+		_ws_peer = null
+		_set_status("ERROR", "No se pudo conectar al Relay %s (err=%d)" % [relay_url, err])
+		return err
+
+	transport_mode = TransportMode.RELAY_ROOM
+	net_role = NetRole.NONE
+	_ws_connected = false
+	_ws_pending_create = false
+	_ws_pending_join_code = ""
+	_ws_pending_list_rooms = true
+	_ws_pending_quick_match = false
+	remote_peer_id = 0
+	room_code = ""
+	_set_status("BROWSING_ROOMS", "Consultando salas públicas...")
+	return OK
+
+
+func start_quick_match(char_key: String = "GOKU", stage_path: String = "", server_url: String = "") -> Error:
+	disconnect_online()
+	local_char_key = char_key.to_upper()
+	if not stage_path.is_empty():
+		match_stage_path = stage_path
+	if not server_url.is_empty():
+		relay_url = server_url
+
+	_ws_peer = WebSocketPeer.new()
+	var err: Error = _ws_peer.connect_to_url(relay_url)
+	if err != OK:
+		_ws_peer = null
+		_set_status("ERROR", "No se pudo conectar al Relay %s (err=%d)" % [relay_url, err])
+		return err
+
+	transport_mode = TransportMode.RELAY_ROOM
+	net_role = NetRole.NONE
+	_ws_connected = false
+	_ws_pending_create = false
+	_ws_pending_join_code = ""
+	_ws_pending_list_rooms = false
+	_ws_pending_quick_match = true
+	remote_peer_id = 0
+	room_code = ""
+	_set_status("QUICK_MATCH", "Buscando rival en línea...")
+	quick_match_status_changed.emit(true, "Conectando al servidor...")
+	return OK
+
+
+func cancel_quick_match() -> void:
+	if transport_mode == TransportMode.RELAY_ROOM and _ws_connected:
+		_ws_send_json({"t": "cancel_quick_match"})
+	quick_match_status_changed.emit(false, "Búsqueda cancelada")
+	disconnect_online()
 
 
 func join_relay_room(code: String, server_url: String = "", char_key: String = "VEGETA") -> Error:
@@ -207,6 +281,8 @@ func disconnect_online() -> void:
 	_ws_connected = false
 	_ws_pending_create = false
 	_ws_pending_join_code = ""
+	_ws_pending_list_rooms = false
+	_ws_pending_quick_match = false
 	last_rtt_ms = 0
 	Engine.time_scale = 1.0
 
@@ -347,13 +423,33 @@ func _poll_relay_websocket() -> void:
 	if state == WebSocketPeer.STATE_OPEN:
 		if not _ws_connected:
 			_ws_connected = true
+			var stage_name: String = "PALACIO DE KAMI" if "kami" in match_stage_path else "ARENA DE CELL"
 			if _ws_pending_create:
 				_ws_pending_create = false
-				_ws_send_json({"t": "create_room"})
+				_ws_send_json({
+					"t": "create_room",
+					"is_public": _ws_pending_create_public,
+					"host_name": _ws_pending_host_name,
+					"char_key": local_char_key,
+					"stage_path": match_stage_path,
+					"stage_name": stage_name
+				})
 			elif not _ws_pending_join_code.is_empty():
 				var code_to_join: String = _ws_pending_join_code
 				_ws_pending_join_code = ""
 				_ws_send_json({"t": "join_room", "code": code_to_join})
+			elif _ws_pending_list_rooms:
+				_ws_pending_list_rooms = false
+				_ws_send_json({"t": "list_rooms"})
+			elif _ws_pending_quick_match:
+				_ws_pending_quick_match = false
+				_ws_send_json({
+					"t": "quick_match",
+					"char_key": local_char_key,
+					"stage_path": match_stage_path,
+					"stage_name": stage_name,
+					"player_name": local_char_key
+				})
 
 		while _ws_peer.get_available_packet_count() > 0:
 			var raw: PackedByteArray = _ws_peer.get_packet()
@@ -383,10 +479,35 @@ func _handle_relay_message(msg: Dictionary) -> void:
 			room_code_assigned.emit(room_code)
 		"room_joined":
 			room_code = String(msg.get("code", room_code)).to_upper()
+			var j_stage: String = String(msg.get("stage_path", ""))
+			if not j_stage.is_empty():
+				match_stage_path = j_stage
 			remote_peer_id = 1
 			_set_status("RELAY_JOINED", "Unido a sala %s" % room_code)
 			peer_joined.emit(1)
 			_send_handshake()
+		"rooms_list":
+			var r_var: Variant = msg.get("rooms", [])
+			var rooms_arr: Array = r_var if r_var is Array else []
+			public_rooms_received.emit(rooms_arr)
+		"quick_searching":
+			var q_size: int = int(msg.get("queue_size", 1))
+			_set_status("QUICK_MATCH", "Buscando rival en línea (cola: %d)..." % q_size)
+			quick_match_status_changed.emit(true, "Buscando rival disponible...")
+		"quick_matched":
+			var am_host: bool = bool(msg.get("is_host", false))
+			room_code = String(msg.get("code", "")).to_upper()
+			var m_stage: String = String(msg.get("stage_path", ""))
+			if not m_stage.is_empty():
+				match_stage_path = m_stage
+			net_role = NetRole.HOST if am_host else NetRole.CLIENT
+			remote_peer_id = 2 if am_host else 1
+			_set_status("MATCHED", "¡Rival encontrado! Sala %s" % room_code)
+			quick_match_status_changed.emit(false, "¡Rival encontrado!")
+			peer_joined.emit(remote_peer_id)
+			_send_handshake()
+		"quick_cancelled":
+			quick_match_status_changed.emit(false, "Búsqueda cancelada")
 		"peer_joined":
 			remote_peer_id = 2
 			print("[NetworkManager] Rival entró a la sala %s" % room_code)

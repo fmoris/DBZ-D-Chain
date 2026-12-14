@@ -9,7 +9,26 @@ const CODE_LENGTH = 4;
 
 let nextClientId = 1;
 const clients = new Map(); // id -> { ws, room, isHost }
-const rooms = new Map();   // code -> { hostId, clientId }
+const rooms = new Map();   // code -> { code, isPublic, hostName, hostChar, stagePath, stageName, hostId, clientId, createdAt }
+const quickQueue = [];     // Array<{ cid, charKey, stagePath, stageName, playerName }>
+
+function getOpenPublicRooms() {
+  const list = [];
+  for (const room of rooms.values()) {
+    if (room.isPublic && !room.clientId && clients.has(room.hostId)) {
+      list.push({
+        code: room.code,
+        host_name: room.hostName,
+        host_char: room.hostChar,
+        stage_path: room.stagePath,
+        stage_name: room.stageName,
+        players: 1,
+        max_players: 2,
+      });
+    }
+  }
+  return list;
+}
 
 const server = http.createServer((req, res) => {
   if (req.url === "/health" || req.url === "/") {
@@ -19,6 +38,8 @@ const server = http.createServer((req, res) => {
         ok: true,
         service: "dbz-d-chain-relay",
         activeRooms: rooms.size,
+        publicRooms: getOpenPublicRooms().length,
+        quickQueue: quickQueue.length,
         connectedClients: clients.size,
       })
     );
@@ -49,7 +70,16 @@ function generateRoomCode() {
   return "Z999";
 }
 
+function removeFromQuickQueue(clientId) {
+  for (let i = quickQueue.length - 1; i >= 0; i--) {
+    if (quickQueue[i].cid === clientId) {
+      quickQueue.splice(i, 1);
+    }
+  }
+}
+
 function leaveRoom(clientId) {
+  removeFromQuickQueue(clientId);
   const entry = clients.get(clientId);
   if (!entry || !entry.room) return;
   const code = entry.room;
@@ -74,6 +104,62 @@ function leaveRoom(clientId) {
   entry.isHost = false;
 }
 
+function handleQuickMatch(cid, msg) {
+  leaveRoom(cid);
+  const charKey = String(msg.char_key || "GOKU").toUpperCase();
+  const stagePath = String(msg.stage_path || "res://cell_games_arena.tscn");
+  const stageName = String(msg.stage_name || "ARENA DE CELL");
+  const playerName = String(msg.player_name || charKey);
+
+  // 1. Emparejar con alguien esperando en quickQueue
+  while (quickQueue.length > 0) {
+    const waiting = quickQueue.shift();
+    if (!clients.has(waiting.cid) || waiting.cid === cid) continue;
+    const code = generateRoomCode();
+    rooms.set(code, {
+      code,
+      isPublic: false,
+      hostName: waiting.playerName,
+      hostChar: waiting.charKey,
+      stagePath: waiting.stagePath,
+      stageName: waiting.stageName,
+      hostId: waiting.cid,
+      clientId: cid,
+      createdAt: Date.now(),
+    });
+    const hostEntry = clients.get(waiting.cid);
+    const cliEntry = clients.get(cid);
+    hostEntry.room = code;
+    hostEntry.isHost = true;
+    cliEntry.room = code;
+    cliEntry.isHost = false;
+
+    sendJson(waiting.cid, { t: "quick_matched", is_host: true, code, stage_path: waiting.stagePath });
+    sendJson(cid, { t: "quick_matched", is_host: false, code, stage_path: waiting.stagePath });
+    console.log(`[Relay] QuickMatch emparejado: #${waiting.cid} (Host) vs #${cid} (Client) en ${code}`);
+    return;
+  }
+
+  // 2. Si no hay cola, unir automaticamente a la primera sala publica abierta
+  for (const room of rooms.values()) {
+    if (room.isPublic && !room.clientId && clients.has(room.hostId) && room.hostId !== cid) {
+      room.clientId = cid;
+      const cliEntry = clients.get(cid);
+      cliEntry.room = room.code;
+      cliEntry.isHost = false;
+      sendJson(cid, { t: "quick_matched", is_host: false, code: room.code, stage_path: room.stagePath });
+      sendJson(room.hostId, { t: "peer_joined", code: room.code });
+      console.log(`[Relay] QuickMatch #${cid} unido a sala publica ${room.code}`);
+      return;
+    }
+  }
+
+  // 3. Encolar esperando rival
+  quickQueue.push({ cid, charKey, stagePath, stageName, playerName });
+  sendJson(cid, { t: "quick_searching", queue_size: quickQueue.length });
+  console.log(`[Relay] Cliente #${cid} (${charKey}) buscando en QuickMatch (cola=${quickQueue.length})`);
+}
+
 wss.on("connection", (ws) => {
   const cid = nextClientId++;
   clients.set(cid, { ws, room: "", isHost: false });
@@ -91,12 +177,34 @@ wss.on("connection", (ws) => {
     if (t === "create_room") {
       leaveRoom(cid);
       const code = generateRoomCode();
-      rooms.set(code, { hostId: cid, clientId: 0 });
+      const isPublic = msg.is_public !== false;
+      const hostChar = String(msg.char_key || "GOKU").toUpperCase();
+      const stagePath = String(msg.stage_path || "res://cell_games_arena.tscn");
+      const stageName = String(msg.stage_name || (stagePath.includes("kami") ? "PALACIO DE KAMI" : "ARENA DE CELL"));
+      const hostName = String(msg.host_name || hostChar);
+      rooms.set(code, {
+        code,
+        isPublic,
+        hostName,
+        hostChar,
+        stagePath,
+        stageName,
+        hostId: cid,
+        clientId: 0,
+        createdAt: Date.now(),
+      });
       const entry = clients.get(cid);
       entry.room = code;
       entry.isHost = true;
-      sendJson(cid, { t: "room_created", code });
-      console.log(`[Relay] Sala ${code} creada por #${cid}`);
+      sendJson(cid, { t: "room_created", code, is_public: isPublic });
+      console.log(`[Relay] Sala ${code} (${isPublic ? "PUBLICA" : "PRIVADA"}) creada por #${cid} (${hostChar})`);
+    } else if (t === "list_rooms") {
+      sendJson(cid, { t: "rooms_list", rooms: getOpenPublicRooms() });
+    } else if (t === "quick_match") {
+      handleQuickMatch(cid, msg);
+    } else if (t === "cancel_quick_match") {
+      removeFromQuickQueue(cid);
+      sendJson(cid, { t: "quick_cancelled" });
     } else if (t === "join_room") {
       const code = String(msg.code || "").trim().toUpperCase();
       const room = rooms.get(code);
@@ -113,7 +221,7 @@ wss.on("connection", (ws) => {
       const entry = clients.get(cid);
       entry.room = code;
       entry.isHost = false;
-      sendJson(cid, { t: "room_joined", code });
+      sendJson(cid, { t: "room_joined", code, stage_path: room.stagePath });
       sendJson(room.hostId, { t: "peer_joined", code });
       console.log(`[Relay] Cliente #${cid} unido a sala ${code}`);
     } else {

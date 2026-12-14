@@ -111,9 +111,28 @@ func _run_suite() -> void:
 		printerr("[TestTitleScreen] FAIL: Elegir PJ en modo Online no abrió ONLINE_SUBMENU")
 		quit(1)
 		return
-	print("[TestTitleScreen] PASS 5/7: Flujo Online -> Character Select -> Submenú Online verificado.")
+	print("[TestTitleScreen] PASS 5/8: Flujo Online -> Character Select -> Submenú Online verificado.")
 
-	# 4b. Probar Teclado 3D de Código de Sala (Unirse por código)
+	# 4a. Probar Navegador de Salas Públicas (sin códigos)
+	_find_target(title_node, &"ONLINE_OPEN_BROWSER").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	if int(title_node.get("current_stage")) != 10:
+		printerr("[TestTitleScreen] FAIL: ONLINE_OPEN_BROWSER no abrió ONLINE_ROOM_BROWSER")
+		quit(1)
+		return
+	title_node.call("_on_net_public_rooms_received", [{"code": "AB23", "host_char": "GOKU", "stage_name": "ARENA DE CELL"}])
+	if _find_target(title_node, &"JOIN_PUBLIC_AB23") == null:
+		printerr("[TestTitleScreen] FAIL: Navegador de Salas Públicas no creó la diana JOIN_PUBLIC_AB23")
+		quit(1)
+		return
+	_find_target(title_node, &"ONLINE_BACK_SUB").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	print("[TestTitleScreen] PASS 6/8: Navegador de Salas Públicas 3D (entrada sin código) verificado.")
+
+	# 4b. Probar Submenú Privada/LAN -> Teclado 3D de Código de Sala
+	_find_target(title_node, &"ONLINE_OPEN_PRIVATE").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	if int(title_node.get("current_stage")) != 12:
+		printerr("[TestTitleScreen] FAIL: ONLINE_OPEN_PRIVATE no abrió ONLINE_PRIVATE_SUBMENU")
+		quit(1)
+		return
 	_find_target(title_node, &"ONLINE_OPEN_JOIN_CODE").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
 	if int(title_node.get("current_stage")) != 9:
 		printerr("[TestTitleScreen] FAIL: ONLINE_OPEN_JOIN_CODE no abrió ONLINE_JOIN_CODE")
@@ -133,7 +152,7 @@ func _run_suite() -> void:
 		quit(1)
 		return
 	_find_target(title_node, &"ONLINE_BACK_SUB").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
-	print("[TestTitleScreen] PASS 6/7: Teclado 3D de Código de Sala (K7P2 + Borrar) verificado.")
+	print("[TestTitleScreen] PASS 7/8: Submenú Privada/LAN y Teclado 3D (K7P2 + Borrar) verificados.")
 
 	# 5. Volver al Menú -> Offline -> Elegir Vegeta (Jugador) -> Elegir Raditz (Rival) -> Launching
 	_find_target(title_node, &"BACK_TO_MAIN").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)

@@ -17,7 +17,10 @@ enum ScreenStage {
 	LAUNCHING = 6,
 	CHANGELOG_VIEW = 7,
 	ONLINE_WAITING_ROOM = 8,
-	ONLINE_JOIN_CODE = 9
+	ONLINE_JOIN_CODE = 9,
+	ONLINE_ROOM_BROWSER = 10,
+	ONLINE_QUICK_MATCH = 11,
+	ONLINE_PRIVATE_SUBMENU = 12
 }
 
 const KiMenuTarget3DClass = preload("res://scripts/ui/KiMenuTarget3D.gd")
@@ -96,6 +99,10 @@ var _changelog_title_label: Label = null
 var _changelog_body_label: Label = null
 var _entered_room_code: String = ""
 var _net_signals_bound: bool = false
+var _public_rooms_cache: Array = []
+var _waiting_room_is_public: bool = true
+var _quick_match_elapsed: float = 0.0
+var _quick_match_last_sec: int = -1
 
 
 func _ready() -> void:
@@ -162,6 +169,12 @@ func _process(delta: float) -> void:
 
 		if _stage_timer >= hold_dur:
 			_advance_splash()
+	elif current_stage == ScreenStage.ONLINE_QUICK_MATCH:
+		_quick_match_elapsed += delta
+		var secs: int = int(_quick_match_elapsed)
+		if secs != _quick_match_last_sec:
+			_quick_match_last_sec = secs
+			_set_header("⚡ BUSCANDO RIVAL...", "Emparejamiento global activo • %02d:%02d" % [secs / 60, secs % 60])
 
 
 func _physics_process(_delta: float) -> void:
@@ -353,7 +366,8 @@ func _enter_stage(stage: int) -> void:
 				_changelog_quad.visible = false
 			if _header_quad:
 				_header_quad.visible = true
-			_set_header("SALA ONLINE • CREANDO...", "Comparte el código de 4 letras con tu rival")
+			var kind_txt: String = "SALA PÚBLICA" if _waiting_room_is_public else "SALA PRIVADA"
+			_set_header("%s • CREANDO..." % kind_txt, "Conectando al servidor Relay...")
 			_set_combat_firing_enabled(true)
 			_spawn_waiting_room_targets()
 
@@ -368,6 +382,41 @@ func _enter_stage(stage: int) -> void:
 			_refresh_join_code_header()
 			_set_combat_firing_enabled(true)
 			_spawn_join_code_keyboard_targets()
+
+		ScreenStage.ONLINE_ROOM_BROWSER:
+			if _splash_quad:
+				_splash_quad.visible = false
+			if _changelog_quad:
+				_changelog_quad.visible = false
+			if _header_quad:
+				_header_quad.visible = true
+			_set_header("📋 SALAS PÚBLICAS", "Consultando salas abiertas en línea...")
+			_set_combat_firing_enabled(true)
+			_spawn_room_browser_targets(_public_rooms_cache)
+
+		ScreenStage.ONLINE_QUICK_MATCH:
+			if _splash_quad:
+				_splash_quad.visible = false
+			if _changelog_quad:
+				_changelog_quad.visible = false
+			if _header_quad:
+				_header_quad.visible = true
+			_quick_match_elapsed = 0.0
+			_quick_match_last_sec = -1
+			_set_header("⚡ BUSCANDO RIVAL...", "Conectando al servidor de matchmaking...")
+			_set_combat_firing_enabled(true)
+			_spawn_quick_match_targets()
+
+		ScreenStage.ONLINE_PRIVATE_SUBMENU:
+			if _splash_quad:
+				_splash_quad.visible = false
+			if _changelog_quad:
+				_changelog_quad.visible = false
+			if _header_quad:
+				_header_quad.visible = true
+			_set_header("🔑 SALA PRIVADA / LAN", "Juega con un amigo específico por código o Wi-Fi")
+			_set_combat_firing_enabled(true)
+			_spawn_private_submenu_targets()
 
 
 func _set_combat_firing_enabled(enabled: bool) -> void:
@@ -617,10 +666,51 @@ func _spawn_character_select_targets(picking_player: bool) -> void:
 
 func _spawn_online_submenu_targets() -> void:
 	_clear_targets()
-	_add_target(&"ONLINE_CREATE_ROOM", "📡 CREAR SALA ONLINE", "Genera código de 4 letras (Internet / Relay)", Vector3(-1.02, 1.92, -3.65), 0.14, Color(0.15, 0.92, 1.0, 1.0), Vector2(1.74, 0.62), "", true)
+	_add_target(&"ONLINE_START_QUICK", "⚡ PARTIDA RÁPIDA", "Emparejamiento automático con desconocidos", Vector3(-1.02, 2.00, -3.65), 0.14, Color(1.0, 0.78, 0.15, 1.0), Vector2(1.74, 0.62), "", true)
+	_add_target(&"ONLINE_OPEN_BROWSER", "📋 SALAS PÚBLICAS", "Ver salas abiertas y entrar sin código", Vector3(1.02, 2.00, -3.65), -0.14, Color(0.15, 0.92, 1.0, 1.0), Vector2(1.74, 0.62), "", true)
+	_add_target(&"ONLINE_CREATE_PUBLIC", "📡 CREAR SALA PÚBLICA", "Abrir sala visible para todos", Vector3(-1.02, 1.26, -3.65), 0.14, Color(0.32, 0.95, 0.55, 1.0), Vector2(1.74, 0.58), "", true)
+	_add_target(&"ONLINE_OPEN_PRIVATE", "🔑 PRIVADA / CÓDIGO / LAN", "Jugar con amigos por código o Wi-Fi", Vector3(1.02, 1.26, -3.65), -0.14, Color(0.78, 0.48, 1.0, 1.0), Vector2(1.74, 0.58), "", true)
+	_add_target(&"BACK_TO_MAIN", "↩ VOLVER", "Regresar al menú principal", Vector3(0.0, 0.58, -3.55), 0.0, Color(0.88, 0.34, 0.34, 1.0), Vector2(1.55, 0.44), "", true)
+
+
+func _spawn_private_submenu_targets() -> void:
+	_clear_targets()
+	_add_target(&"ONLINE_CREATE_PRIVATE", "🔒 CREAR SALA PRIVADA", "Solo accesible con código de 4 letras", Vector3(-1.02, 1.92, -3.65), 0.14, Color(0.75, 0.48, 1.0, 1.0), Vector2(1.74, 0.62), "", true)
 	_add_target(&"ONLINE_OPEN_JOIN_CODE", "🔑 UNIRSE POR CÓDIGO", "Ingresar código de 4 letras en teclado 3D", Vector3(1.02, 1.92, -3.65), -0.14, Color(1.0, 0.78, 0.20, 1.0), Vector2(1.74, 0.62), "", true)
 	_add_target(&"ONLINE_HOST_LAN", "🔌 HOST LAN (:7777)", "Partida directa en red local Wi-Fi", Vector3(-1.02, 1.16, -3.65), 0.14, Color(0.35, 0.95, 0.55, 1.0), Vector2(1.74, 0.58), "", true)
-	_add_target(&"BACK_TO_MAIN", "↩ VOLVER", "Regresar al menú principal", Vector3(1.02, 1.16, -3.65), -0.14, Color(0.85, 0.35, 0.35, 1.0), Vector2(1.74, 0.58), "", true)
+	_add_target(&"ONLINE_BACK_SUB", "↩ VOLVER", "Regresar a Online 1v1", Vector3(1.02, 1.16, -3.65), -0.14, Color(0.88, 0.34, 0.34, 1.0), Vector2(1.74, 0.58), "", true)
+
+
+func _spawn_quick_match_targets() -> void:
+	_clear_targets()
+	_add_target(&"ONLINE_CANCEL_QUICK", "↩ CANCELAR BÚSQUEDA", "Volver al menú Online", Vector3(0.0, 1.05, -3.45), 0.0, Color(0.92, 0.32, 0.32, 1.0), Vector2(1.75, 0.52), "", true)
+
+
+func _spawn_room_browser_targets(rooms: Array) -> void:
+	_clear_targets()
+	var shown: int = mini(rooms.size(), 4)
+	var positions: Array[Vector3] = [
+		Vector3(-1.02, 2.00, -3.65),
+		Vector3(1.02, 2.00, -3.65),
+		Vector3(-1.02, 1.28, -3.65),
+		Vector3(1.02, 1.28, -3.65)
+	]
+	var yaws: Array[float] = [0.14, -0.14, 0.14, -0.14]
+	if shown == 0:
+		_add_target(&"ONLINE_CREATE_PUBLIC", "📡 NO HAY SALAS — CREAR UNA", "Abre una sala pública ahora mismo", Vector3(0.0, 1.66, -3.55), 0.0, Color(0.32, 0.95, 0.55, 1.0), Vector2(2.35, 0.62), "", true)
+	else:
+		for i: int in range(shown):
+			var r: Dictionary = rooms[i]
+			var code: String = String(r.get("code", "")).to_upper()
+			var h_char: String = String(r.get("host_char", "GOKU")).to_upper()
+			var s_name: String = String(r.get("stage_name", "ARENA DE CELL"))
+			var title_txt: String = "🥋 %s  [1/2]" % h_char
+			var sub_txt: String = "%s • Dispara para entrar" % s_name
+			_add_target(StringName("JOIN_PUBLIC_" + code), title_txt, sub_txt, positions[i], yaws[i], Color(0.18, 0.90, 1.0, 1.0), Vector2(1.76, 0.58), "", true)
+
+	_add_target(&"ONLINE_REFRESH_ROOMS", "🔄 ACTUALIZAR", "Buscar salas nuevas", Vector3(-1.18, 0.56, -3.45), 0.12, Color(1.0, 0.80, 0.22, 1.0), Vector2(1.24, 0.42), "", false)
+	_add_target(&"ONLINE_CREATE_PUBLIC", "📡 CREAR SALA", "Abrir sala pública", Vector3(0.0, 0.56, -3.45), 0.0, Color(0.32, 0.95, 0.55, 1.0), Vector2(1.24, 0.42), "", true)
+	_add_target(&"ONLINE_BACK_SUB", "↩ VOLVER", "Menú Online", Vector3(1.18, 0.56, -3.45), -0.12, Color(0.88, 0.34, 0.34, 1.0), Vector2(1.18, 0.42), "", true)
 
 
 func _spawn_waiting_room_targets() -> void:
@@ -698,12 +788,50 @@ func _on_target_blasted(action_id: StringName, _is_charged: bool) -> void:
 			var rand_idx: int = randi() % ROSTER.size()
 			_handle_character_picked(rand_idx)
 
-		&"ONLINE_CREATE_ROOM":
+		&"ONLINE_START_QUICK":
 			var p_key: String = String(ROSTER[_selected_player_idx]["key"])
+			_enter_stage(ScreenStage.ONLINE_QUICK_MATCH)
+			var nm: Node = _get_network_manager()
+			if nm:
+				nm.call("start_quick_match", p_key, _selected_stage_path, "")
+
+		&"ONLINE_CANCEL_QUICK":
+			var nm: Node = _get_network_manager()
+			if nm:
+				nm.call("cancel_quick_match")
+			_enter_stage(ScreenStage.ONLINE_SUBMENU)
+
+		&"ONLINE_OPEN_BROWSER":
+			_public_rooms_cache = []
+			_enter_stage(ScreenStage.ONLINE_ROOM_BROWSER)
+			var nm: Node = _get_network_manager()
+			if nm:
+				nm.call("fetch_public_rooms", "")
+
+		&"ONLINE_REFRESH_ROOMS":
+			_set_header("📋 SALAS PÚBLICAS", "Actualizando lista de salas...")
+			var nm: Node = _get_network_manager()
+			if nm:
+				nm.call("fetch_public_rooms", "")
+
+		&"ONLINE_OPEN_PRIVATE":
+			_enter_stage(ScreenStage.ONLINE_PRIVATE_SUBMENU)
+
+		&"ONLINE_CREATE_PUBLIC", &"ONLINE_CREATE_ROOM":
+			var p_key: String = String(ROSTER[_selected_player_idx]["key"])
+			_waiting_room_is_public = true
 			_enter_stage(ScreenStage.ONLINE_WAITING_ROOM)
 			var nm: Node = _get_network_manager()
 			if nm:
-				nm.call("create_relay_room", "", p_key, _selected_stage_path)
+				nm.call("create_relay_room", "", p_key, _selected_stage_path, true, p_key)
+
+		&"ONLINE_CREATE_PRIVATE":
+			var p_key: String = String(ROSTER[_selected_player_idx]["key"])
+			_waiting_room_is_public = false
+			_enter_stage(ScreenStage.ONLINE_WAITING_ROOM)
+			var nm: Node = _get_network_manager()
+			if nm:
+				nm.call("create_relay_room", "", p_key, _selected_stage_path, false, p_key)
 
 		&"ONLINE_OPEN_JOIN_CODE":
 			_enter_stage(ScreenStage.ONLINE_JOIN_CODE)
@@ -740,6 +868,13 @@ func _on_target_blasted(action_id: StringName, _is_charged: bool) -> void:
 			var act_str: String = String(action_id)
 			if act_str.begins_with("KEY_") and act_str.length() == 5:
 				_append_join_code_char(act_str.substr(4, 1))
+			elif act_str.begins_with("JOIN_PUBLIC_"):
+				var target_code: String = act_str.substr("JOIN_PUBLIC_".length())
+				var p_key: String = String(ROSTER[_selected_player_idx]["key"])
+				var nm: Node = _get_network_manager()
+				if nm:
+					_set_header("ENTRANDO A SALA...", "Conectando sin código...")
+					nm.call("join_relay_room", target_code, "", p_key)
 
 
 func _get_network_manager() -> Node:
@@ -761,21 +896,42 @@ func _bind_network_signals() -> void:
 		nm.connect("peer_joined", _on_net_peer_joined)
 	if nm.has_signal("connection_state_changed"):
 		nm.connect("connection_state_changed", _on_net_state_changed)
+	if nm.has_signal("public_rooms_received"):
+		nm.connect("public_rooms_received", _on_net_public_rooms_received)
+
+
+func _on_net_public_rooms_received(rooms: Array) -> void:
+	_public_rooms_cache = rooms.duplicate()
+	if current_stage == ScreenStage.ONLINE_ROOM_BROWSER:
+		var count: int = _public_rooms_cache.size()
+		if count == 0:
+			_set_header("📋 SALAS PÚBLICAS (0)", "No hay salas abiertas — crea una o usa Partida Rápida")
+		else:
+			_set_header("📋 SALAS PÚBLICAS (%d)" % count, "Dispara un Ki Blast a cualquier sala para entrar")
+		_spawn_room_browser_targets(_public_rooms_cache)
 
 
 func _on_net_room_code_assigned(code: String) -> void:
 	if current_stage == ScreenStage.ONLINE_WAITING_ROOM:
 		var spaced: String = " ".join(code.split(""))
-		_set_header("SALA:  %s" % spaced, "Pasa este código a tu rival — esperando conexión...")
+		if _waiting_room_is_public:
+			_set_header("SALA PÚBLICA ABIERTA (%s)" % spaced, "Visible para todos en Salas Públicas • Esperando rival...")
+		else:
+			_set_header("SALA PRIVADA:  %s" % spaced, "Pasa este código a tu amigo — esperando conexión...")
 
 
 func _on_net_peer_joined(_peer_id: int) -> void:
-	if current_stage == ScreenStage.ONLINE_WAITING_ROOM or current_stage == ScreenStage.ONLINE_JOIN_CODE:
+	if current_stage in [ScreenStage.ONLINE_WAITING_ROOM, ScreenStage.ONLINE_JOIN_CODE, ScreenStage.ONLINE_QUICK_MATCH, ScreenStage.ONLINE_ROOM_BROWSER]:
+		var nm: Node = _get_network_manager()
+		if nm:
+			var nm_stage: String = String(nm.get("match_stage_path"))
+			if not nm_stage.is_empty():
+				_selected_stage_path = nm_stage
 		_launch_selected_arena()
 
 
 func _on_net_state_changed(state: String, detail: String) -> void:
-	if state == "ERROR" and (current_stage == ScreenStage.ONLINE_WAITING_ROOM or current_stage == ScreenStage.ONLINE_JOIN_CODE):
+	if state == "ERROR" and current_stage in [ScreenStage.ONLINE_WAITING_ROOM, ScreenStage.ONLINE_JOIN_CODE, ScreenStage.ONLINE_QUICK_MATCH, ScreenStage.ONLINE_ROOM_BROWSER]:
 		_set_header("ERROR DE CONEXIÓN", detail)
 
 
