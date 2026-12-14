@@ -18,7 +18,7 @@ signal room_code_assigned(room_code: String)
 signal ping_updated(rtt_ms: int)
 
 const DEFAULT_LAN_PORT: int = 7777
-const DEFAULT_RELAY_URL: String = "ws://127.0.0.1:8765"
+const DEFAULT_RELAY_URL: String = "wss://dbz-d-chain.onrender.com"
 const PROTOCOL_VERSION: int = 1
 const PING_INTERVAL_SEC: float = 2.0
 
