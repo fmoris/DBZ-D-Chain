@@ -45,7 +45,8 @@ func configure(
 	_clear_children()
 
 	var is_portrait_card: bool = not portrait_path.is_empty()
-	var vp_size: Vector2i = Vector2i(520, 620) if is_portrait_card else Vector2i(820, 260)
+	var is_key_cap: bool = (not is_portrait_card) and panel_size_m.x <= 0.45 and subtitle_text.is_empty()
+	var vp_size: Vector2i = Vector2i(220, 220) if is_key_cap else (Vector2i(520, 620) if is_portrait_card else Vector2i(820, 260))
 
 	_sub_viewport = SubViewport.new()
 	_sub_viewport.name = "TargetViewport"
@@ -101,7 +102,7 @@ func configure(
 	_title_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	var title_settings := LabelSettings.new()
-	title_settings.font_size = 44 if not is_portrait_card else 48
+	title_settings.font_size = 96 if is_key_cap else (48 if is_portrait_card else 44)
 	title_settings.font_color = Color(0.98, 0.99, 1.0, 1.0)
 	title_settings.outline_size = 8
 	title_settings.outline_color = Color(0.02, 0.04, 0.06, 0.95)

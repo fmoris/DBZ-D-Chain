@@ -10,7 +10,7 @@
         "Menú 3D disparable con Ki Blasts (con convergencia de mira, brillo hover y movimiento bloqueado).",
         "Nuevo Character Select 3D con retratos hexagonales (Goku, Vegeta y Raditz) para Offline, Entrenamiento y Online.",
         "Nuevo botón Changelog 3D interactivo con historial completo de versiones (versión actual siempre primero).",
-        "Multijugador Online 1v1: soporte LAN directo (ENet) y Salas por Código de 4 letras (Relay WebSocket Quest <-> PC).",
+        "Multijugador Online 1v1: soporte LAN directo (ENet), Salas por Código de 4 letras con Teclado 3D disparable y servidor Relay Node.js listo para Render.com gratis (Quest <-> PC).",
         "Eliminada la ventana de pausa automática al iniciar la arena; permisos de Internet activados para APK."
       ]
     },

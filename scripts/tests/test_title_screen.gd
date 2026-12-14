@@ -111,7 +111,29 @@ func _run_suite() -> void:
 		printerr("[TestTitleScreen] FAIL: Elegir PJ en modo Online no abrió ONLINE_SUBMENU")
 		quit(1)
 		return
-	print("[TestTitleScreen] PASS 5/6: Flujo Online -> Character Select -> Submenú Online verificado.")
+	print("[TestTitleScreen] PASS 5/7: Flujo Online -> Character Select -> Submenú Online verificado.")
+
+	# 4b. Probar Teclado 3D de Código de Sala (Unirse por código)
+	_find_target(title_node, &"ONLINE_OPEN_JOIN_CODE").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	if int(title_node.get("current_stage")) != 9:
+		printerr("[TestTitleScreen] FAIL: ONLINE_OPEN_JOIN_CODE no abrió ONLINE_JOIN_CODE")
+		quit(1)
+		return
+	_find_target(title_node, &"KEY_K").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	_find_target(title_node, &"KEY_7").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	_find_target(title_node, &"KEY_P").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	_find_target(title_node, &"KEY_2").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	if String(title_node.get("_entered_room_code")) != "K7P2":
+		printerr("[TestTitleScreen] FAIL: Código ingresado esperado K7P2, obtenido %s" % String(title_node.get("_entered_room_code")))
+		quit(1)
+		return
+	_find_target(title_node, &"KEY_BACKSPACE").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	if String(title_node.get("_entered_room_code")) != "K7P":
+		printerr("[TestTitleScreen] FAIL: KEY_BACKSPACE no borró último carácter")
+		quit(1)
+		return
+	_find_target(title_node, &"ONLINE_BACK_SUB").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
+	print("[TestTitleScreen] PASS 6/7: Teclado 3D de Código de Sala (K7P2 + Borrar) verificado.")
 
 	# 5. Volver al Menú -> Offline -> Elegir Vegeta (Jugador) -> Elegir Raditz (Rival) -> Launching
 	_find_target(title_node, &"BACK_TO_MAIN").call("on_ki_blast_hit", Vector3.ZERO, false, Vector3.FORWARD)
@@ -130,7 +152,7 @@ func _run_suite() -> void:
 		printerr("[TestTitleScreen] FAIL: Selección persistida incorrecta: %s vs %s" % [CombatPracticeConfig.selected_player_char_path, CombatPracticeConfig.selected_enemy_char_path])
 		quit(1)
 		return
-	print("[TestTitleScreen] PASS 6/6: Flujo Offline -> Character Select (Vegeta vs Raditz) -> Launch verificado.")
+	print("[TestTitleScreen] PASS 7/7: Flujo Offline -> Character Select (Vegeta vs Raditz) -> Launch verificado.")
 	print("=== [TestTitleScreen] ALL TESTS PASSED ===")
 
 	CombatPracticeConfig.clear_selected_fighters()

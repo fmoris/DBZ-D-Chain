@@ -15,11 +15,14 @@ enum ScreenStage {
 	CHAR_SELECT_ENEMY = 4,
 	ONLINE_SUBMENU = 5,
 	LAUNCHING = 6,
-	CHANGELOG_VIEW = 7
+	CHANGELOG_VIEW = 7,
+	ONLINE_WAITING_ROOM = 8,
+	ONLINE_JOIN_CODE = 9
 }
 
 const KiMenuTarget3DClass = preload("res://scripts/ui/KiMenuTarget3D.gd")
 const CHANGELOG_PATH: String = "res://assets/changelog.json"
+const ROOM_CODE_CHARS: String = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 const STAGE_CELL: String = "res://cell_games_arena.tscn"
 const STAGE_KAMI: String = "res://kami_lookout_arena.tscn"
@@ -91,6 +94,8 @@ var _changelog_vp: SubViewport = null
 var _changelog_ver_label: Label = null
 var _changelog_title_label: Label = null
 var _changelog_body_label: Label = null
+var _entered_room_code: String = ""
+var _net_signals_bound: bool = false
 
 
 func _ready() -> void:
@@ -110,6 +115,7 @@ func _ready() -> void:
 	add_child(_targets_root)
 
 	call_deferred("_cache_xr_refs")
+	call_deferred("_bind_network_signals")
 	_enter_stage(ScreenStage.BRAND_SPLASH)
 
 
@@ -218,6 +224,21 @@ func _converge_player_projectiles_to_hovered() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if current_stage == ScreenStage.ONLINE_JOIN_CODE:
+		if event is InputEventKey and event.pressed and not event.echo:
+			var kc: int = event.keycode
+			if kc == KEY_BACKSPACE:
+				_handle_join_code_backspace()
+			elif kc == KEY_ENTER or kc == KEY_KP_ENTER:
+				_submit_join_room_code()
+			elif kc == KEY_ESCAPE:
+				_enter_stage(ScreenStage.ONLINE_SUBMENU)
+			else:
+				var ch: String = char(event.unicode).to_upper()
+				if ch.length() == 1 and ROOM_CODE_CHARS.contains(ch):
+					_append_join_code_char(ch)
+		return
+
 	if current_stage != ScreenStage.BRAND_SPLASH and current_stage != ScreenStage.FANMADE_NOTICE:
 		return
 	if _stage_timer < 0.7 or _skip_locked:
@@ -324,6 +345,29 @@ func _enter_stage(stage: int) -> void:
 				_changelog_quad.visible = true
 			_refresh_changelog_view()
 			_spawn_changelog_targets()
+
+		ScreenStage.ONLINE_WAITING_ROOM:
+			if _splash_quad:
+				_splash_quad.visible = false
+			if _changelog_quad:
+				_changelog_quad.visible = false
+			if _header_quad:
+				_header_quad.visible = true
+			_set_header("SALA ONLINE • CREANDO...", "Comparte el código de 4 letras con tu rival")
+			_set_combat_firing_enabled(true)
+			_spawn_waiting_room_targets()
+
+		ScreenStage.ONLINE_JOIN_CODE:
+			if _splash_quad:
+				_splash_quad.visible = false
+			if _changelog_quad:
+				_changelog_quad.visible = false
+			if _header_quad:
+				_header_quad.visible = true
+			_entered_room_code = ""
+			_refresh_join_code_header()
+			_set_combat_firing_enabled(true)
+			_spawn_join_code_keyboard_targets()
 
 
 func _set_combat_firing_enabled(enabled: bool) -> void:
@@ -573,10 +617,34 @@ func _spawn_character_select_targets(picking_player: bool) -> void:
 
 func _spawn_online_submenu_targets() -> void:
 	_clear_targets()
-	_add_target(&"ONLINE_CREATE_ROOM", "📡 CREAR SALA ONLINE", "Código de 4 letras (Internet / Relay)", Vector3(-0.92, 1.92, -3.45), 0.16, Color(0.15, 0.92, 1.0, 1.0), Vector2(1.54, 0.50), "", true)
-	_add_target(&"ONLINE_HOST_LAN", "🔌 HOST LAN (:7777)", "Partida directa en red local", Vector3(0.92, 1.92, -3.45), -0.16, Color(0.35, 0.95, 0.55, 1.0), Vector2(1.54, 0.50), "", true)
-	_add_target(&"ONLINE_JOIN_LAN", "🔗 UNIRSE LAN (LOCAL)", "Conectar a Host LAN 127.0.0.1", Vector3(-0.92, 1.24, -3.45), 0.16, Color(1.0, 0.72, 0.20, 1.0), Vector2(1.54, 0.48), "", true)
-	_add_target(&"BACK_TO_MAIN", "↩ VOLVER", "Regresar al menú principal", Vector3(0.92, 1.24, -3.45), -0.16, Color(0.85, 0.35, 0.35, 1.0), Vector2(1.54, 0.48), "", true)
+	_add_target(&"ONLINE_CREATE_ROOM", "📡 CREAR SALA ONLINE", "Genera código de 4 letras (Internet / Relay)", Vector3(-1.02, 1.92, -3.65), 0.14, Color(0.15, 0.92, 1.0, 1.0), Vector2(1.74, 0.62), "", true)
+	_add_target(&"ONLINE_OPEN_JOIN_CODE", "🔑 UNIRSE POR CÓDIGO", "Ingresar código de 4 letras en teclado 3D", Vector3(1.02, 1.92, -3.65), -0.14, Color(1.0, 0.78, 0.20, 1.0), Vector2(1.74, 0.62), "", true)
+	_add_target(&"ONLINE_HOST_LAN", "🔌 HOST LAN (:7777)", "Partida directa en red local Wi-Fi", Vector3(-1.02, 1.16, -3.65), 0.14, Color(0.35, 0.95, 0.55, 1.0), Vector2(1.74, 0.58), "", true)
+	_add_target(&"BACK_TO_MAIN", "↩ VOLVER", "Regresar al menú principal", Vector3(1.02, 1.16, -3.65), -0.14, Color(0.85, 0.35, 0.35, 1.0), Vector2(1.74, 0.58), "", true)
+
+
+func _spawn_waiting_room_targets() -> void:
+	_clear_targets()
+	_add_target(&"ONLINE_CANCEL_ROOM", "↩ CANCELAR SALA", "Desconectar y volver al menú Online", Vector3(0.0, 1.05, -3.45), 0.0, Color(0.92, 0.32, 0.32, 1.0), Vector2(1.65, 0.52), "", true)
+
+
+func _spawn_join_code_keyboard_targets() -> void:
+	_clear_targets()
+	var cols: int = 8
+	var spacing_x: float = 0.42
+	var spacing_y: float = 0.38
+	var start_x: float = -((cols - 1) * spacing_x) * 0.5
+	var start_y: float = 2.08
+	for i: int in range(ROOM_CODE_CHARS.length()):
+		var ch: String = ROOM_CODE_CHARS[i]
+		var r: int = i / cols
+		var c: int = i % cols
+		var pos := Vector3(start_x + c * spacing_x, start_y - r * spacing_y, -3.55)
+		_add_target(StringName("KEY_" + ch), ch, "", pos, 0.0, Color(0.20, 0.86, 1.0, 1.0), Vector2(0.34, 0.30), "", false)
+
+	_add_target(&"KEY_BACKSPACE", "⌫ BORRAR", "", Vector3(-1.20, 0.48, -3.45), 0.12, Color(1.0, 0.55, 0.22, 1.0), Vector2(1.05, 0.38), "", false)
+	_add_target(&"KEY_SUBMIT", "✅ ENTRAR A SALA", "", Vector3(0.0, 0.48, -3.45), 0.0, Color(0.25, 0.95, 0.50, 1.0), Vector2(1.22, 0.38), "", false)
+	_add_target(&"ONLINE_BACK_SUB", "↩ VOLVER", "", Vector3(1.20, 0.48, -3.45), -0.12, Color(0.88, 0.32, 0.32, 1.0), Vector2(1.05, 0.38), "", true)
 
 
 func _on_target_blasted(action_id: StringName, _is_charged: bool) -> void:
@@ -632,10 +700,28 @@ func _on_target_blasted(action_id: StringName, _is_charged: bool) -> void:
 
 		&"ONLINE_CREATE_ROOM":
 			var p_key: String = String(ROSTER[_selected_player_idx]["key"])
+			_enter_stage(ScreenStage.ONLINE_WAITING_ROOM)
 			var nm: Node = _get_network_manager()
 			if nm:
 				nm.call("create_relay_room", "", p_key, _selected_stage_path)
-			_launch_selected_arena()
+
+		&"ONLINE_OPEN_JOIN_CODE":
+			_enter_stage(ScreenStage.ONLINE_JOIN_CODE)
+
+		&"ONLINE_CANCEL_ROOM":
+			var nm: Node = _get_network_manager()
+			if nm:
+				nm.call("disconnect_online")
+			_enter_stage(ScreenStage.ONLINE_SUBMENU)
+
+		&"ONLINE_BACK_SUB":
+			_enter_stage(ScreenStage.ONLINE_SUBMENU)
+
+		&"KEY_BACKSPACE":
+			_handle_join_code_backspace()
+
+		&"KEY_SUBMIT":
+			_submit_join_room_code()
 
 		&"ONLINE_HOST_LAN":
 			var p_key: String = String(ROSTER[_selected_player_idx]["key"])
@@ -650,12 +736,78 @@ func _on_target_blasted(action_id: StringName, _is_charged: bool) -> void:
 			if nm:
 				nm.call("join_lan", "127.0.0.1", int(nm.get("DEFAULT_LAN_PORT")), p_key)
 			_launch_selected_arena()
+		_:
+			var act_str: String = String(action_id)
+			if act_str.begins_with("KEY_") and act_str.length() == 5:
+				_append_join_code_char(act_str.substr(4, 1))
 
 
 func _get_network_manager() -> Node:
 	if is_inside_tree() and get_tree() and get_tree().root:
 		return get_tree().root.get_node_or_null("NetworkManager")
 	return null
+
+
+func _bind_network_signals() -> void:
+	if _net_signals_bound:
+		return
+	var nm: Node = _get_network_manager()
+	if not nm:
+		return
+	_net_signals_bound = true
+	if nm.has_signal("room_code_assigned"):
+		nm.connect("room_code_assigned", _on_net_room_code_assigned)
+	if nm.has_signal("peer_joined"):
+		nm.connect("peer_joined", _on_net_peer_joined)
+	if nm.has_signal("connection_state_changed"):
+		nm.connect("connection_state_changed", _on_net_state_changed)
+
+
+func _on_net_room_code_assigned(code: String) -> void:
+	if current_stage == ScreenStage.ONLINE_WAITING_ROOM:
+		var spaced: String = " ".join(code.split(""))
+		_set_header("SALA:  %s" % spaced, "Pasa este código a tu rival — esperando conexión...")
+
+
+func _on_net_peer_joined(_peer_id: int) -> void:
+	if current_stage == ScreenStage.ONLINE_WAITING_ROOM or current_stage == ScreenStage.ONLINE_JOIN_CODE:
+		_launch_selected_arena()
+
+
+func _on_net_state_changed(state: String, detail: String) -> void:
+	if state == "ERROR" and (current_stage == ScreenStage.ONLINE_WAITING_ROOM or current_stage == ScreenStage.ONLINE_JOIN_CODE):
+		_set_header("ERROR DE CONEXIÓN", detail)
+
+
+func _append_join_code_char(ch: String) -> void:
+	if _entered_room_code.length() >= 4:
+		return
+	_entered_room_code += ch.to_upper()
+	_refresh_join_code_header()
+
+
+func _handle_join_code_backspace() -> void:
+	if _entered_room_code.length() > 0:
+		_entered_room_code = _entered_room_code.substr(0, _entered_room_code.length() - 1)
+		_refresh_join_code_header()
+
+
+func _refresh_join_code_header() -> void:
+	var slots: PackedStringArray = PackedStringArray()
+	for i: int in range(4):
+		slots.append("[%s]" % (_entered_room_code[i] if i < _entered_room_code.length() else "_"))
+	_set_header("CÓDIGO:  %s" % " ".join(slots), "Dispara a las teclas (o escribe en PC) y dispara a ENTRAR")
+
+
+func _submit_join_room_code() -> void:
+	if _entered_room_code.length() < 4:
+		_set_header("CÓDIGO INCOMPLETO", "Ingresa las 4 letras del código de sala")
+		return
+	var p_key: String = String(ROSTER[_selected_player_idx]["key"])
+	var nm: Node = _get_network_manager()
+	if nm:
+		_set_header("CONECTANDO A %s..." % _entered_room_code, "Buscando sala en servidor Relay...")
+		nm.call("join_relay_room", _entered_room_code, "", p_key)
 
 
 func get_current_version_tag() -> String:

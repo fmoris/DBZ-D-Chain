@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: dbz-d-chain-relay
+    runtime: node
+    plan: free
+    rootDir: server/node_relay
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
