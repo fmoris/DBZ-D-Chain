@@ -60,8 +60,9 @@ Cada dominio del juego tiene un Squad dueño de sus archivos y sus skills (curad
 | **6** | `lore-balance` | [6-lore-balance.md](squads/6-lore-balance.md) | `resources/*.tres`, `scripts/resources/*.gd` (Goku/Vegeta canon, NP, transformaciones) | `godot-resource-data-patterns`, `godot-composition`, `scene-organization` |
 | **7** | `qa-release-ops` | [7-qa-release-ops.md](squads/7-qa-release-ops.md) | `zenkai_showcase.tscn`, `ZenkaiShowcaseViewer.gd`, `run_desktop_preview.ps1`, `build_apk.ps1`, `build_apk.bat`, `.agents/hooks.json`, `CombatSequenceRunner.gd`, `FEATURE_MAP.md`, LAN/Relay | `godot-headless-workflow`, `godot-testing-patterns`, `godot-agent-vision`, `godot-auditor`, `godot-code-review`, `godot-networking`, `godot-meta-toolkit`, `mobile-development`, `export-pipeline` |
 
-### Coordinación entre Squads
-- Si una tarea cruza dos dominios (por ejemplo, un nuevo Súper Ataque requiere secuencia en `1B`, VFX en `4A` y sonido en `4B`), definir primero el **contrato de interfaz** (nombre de método/señal o `action_id`) y ejecutar cada Squad sobre sus propios archivos (en serie o en paralelo con `/teamwork`).
+### Coordinación entre Squads (MAS Proactivo)
+- Si una tarea cruza dos o más dominios/Squads (por ejemplo, un nuevo Súper Ataque o personaje que toca `1B`, `3B`, `4A`, `4B` y `6`), definir primero el **contrato de interfaz** (nombre de método/señal o `action_id`) y ejecutar cada Squad sobre sus propios archivos.
+- **Disparador Proactivo de Orquestación MAS (Obligatorio):** Antes de empezar a implementar cualquier tarea grande o que cruce **2+ Squads** (o implique investigación + código + QA en paralelo), el agente **DEBE preguntar proactivamente al usuario** si desea activar modo multi-agente (orquestador + subagentes por Squad o `/teamwork` / `/plan`), explicando brevemente qué Squads trabajarían en paralelo, para que el usuario no tenga que acordarse de pedirlo. Para tareas acotadas a 1 solo Squad, ejecutar directo sin preguntar.
 
 ---
 
