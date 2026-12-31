@@ -26,8 +26,8 @@ Operar las herramientas de validación rápida en escritorio (sin APK), pruebas 
 - `godot-headless-workflow`
 - `godot-auditor`
 - `godot-code-review`
-- `godot-debugging`
-- `godot-performance`
+- `systematic-debugging`
+- `godot-performance-optimization`
 - `mobile-development`
 - `export-pipeline`
 

@@ -18,7 +18,7 @@ Controlar el esqueleto de 18 huesos, poses de combate, transiciones suaves (`sle
 
 ## Skills Asignadas
 - `animation-system`
-- `godot-animation`
+- `animation-system`
 - `godot-physics-3d`
 - `godot-gdscript-mastery`
 

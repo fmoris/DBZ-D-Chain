@@ -18,7 +18,7 @@ Gestionar proyectiles de Ki (rápidos y cargados), secuencias Bullet-Time de Sú
 - `godot-combat-system`
 - `godot-signal-architecture`
 - `tween-animation`
-- `physics-system`
+- `godot-physics-3d`
 - `godot-raycasting-queries`
 
 ## Invariantes Críticas

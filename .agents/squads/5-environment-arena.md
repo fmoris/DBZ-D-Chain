@@ -15,7 +15,7 @@ Construir, mantener y optimizar la Arena de los Juegos de Cell (cuadrilátero de
 ## Skills Asignadas
 - `3d-essentials`
 - `rendering-pipeline`
-- `physics-system`
+- `godot-physics-3d`
 - `godot-performance-optimization`
 - `scene-organization`
 

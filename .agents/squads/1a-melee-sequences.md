@@ -17,8 +17,8 @@ Implementar y mantener el combate cuerpo a cuerpo en tiempo real, la Cúpula Mel
 ## Skills Asignadas
 - `godot-genre-fighting`
 - `godot-combat-system`
-- `state-machine`
-- `physics-system`
+- `godot-state-machine-advanced`
+- `godot-physics-3d`
 - `godot-signal-architecture`
 
 ## Invariantes Críticas

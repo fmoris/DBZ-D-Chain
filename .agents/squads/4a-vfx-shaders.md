@@ -17,8 +17,8 @@ Diseñar, optimizar y mantener todos los efectos visuales 100% Zenkai Battle Roy
 ## Skills Asignadas
 - `godot-shader-vfx-library`
 - `shader-basics`
-- `godot-shaders-vfx`
-- `particles-vfx`
+- `godot-shader-vfx-library`
+- `godot-particles`
 - `rendering-pipeline`
 - `godot-polish`
 

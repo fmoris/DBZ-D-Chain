@@ -16,10 +16,10 @@ Garantizar la fidelidad canónica de Dragon Ball Z y del GDD de DBVR en perfiles
 - **NO** hardcodear datos de personajes en scripts de gameplay (`character_instance.gd`, `CombatAIController.gd`): todo parámetro numérico o de perfil vive en `.tres` (Data-Driven).
 
 ## Skills Asignadas
-- `resource-pattern`
 - `godot-resource-data-patterns`
-- `godot-director`
-- `godot-distiller`
+- `godot-resource-data-patterns`
+- `godot-composition`
+- `scene-organization`
 
 ## Invariantes Críticas
 - Goku: NP Base 9.000, estatura 1.75m; Genkidama prohibida en SSJ.

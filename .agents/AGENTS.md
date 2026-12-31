@@ -45,20 +45,20 @@
 
 ## 🎯 ROUTER CANÓNICO DE SQUADS ESPECIALIZADOS (`.agents/squads/`)
 
-Cada dominio del juego tiene un Squad dueño de sus archivos y sus skills (curadas a 51 skills activas en `.agents/skills/`; las no aplicables están archivadas en `.agents/skills_archive/`):
+Cada dominio del juego tiene un Squad dueño de sus archivos y sus skills (curadas a **38 skills activas** sin duplicados en `.agents/skills/`; las no aplicables están archivadas en `.agents/skills_archive/`). Transversales a todos los Squads: `godot-48-core` (API Godot 4.8) y `systematic-debugging` (causa raíz).
 
 | ID | Squad | Ficha | Dominio / Archivos Propios | Skills Clave |
 |---|---|---|---|---|
-| **1A** | `melee-squad` | [1a-melee-sequences.md](squads/1a-melee-sequences.md) | `MeleeTargetDome.gd`, `FollowUpSequenceController.gd`, `MeleeLoreEventController.gd`, `HybridCombatController.gd` (melee/desvío/dash) | `godot-genre-fighting`, `godot-combat-system`, `state-machine`, `physics-system` |
+| **1A** | `melee-squad` | [1a-melee-sequences.md](squads/1a-melee-sequences.md) | `MeleeTargetDome.gd`, `FollowUpSequenceController.gd`, `MeleeLoreEventController.gd`, `HybridCombatController.gd` (melee/desvío/dash) | `godot-genre-fighting`, `godot-combat-system`, `godot-state-machine-advanced`, `godot-physics-3d` |
 | **1B** | `super-beam-squad` | [1b-super-beams.md](squads/1b-super-beams.md) | `SuperBeamSequenceController.gd`, `BeamClashController.gd`, `ProceduralKiProjectile.gd` | `godot-combat-system`, `godot-signal-architecture`, `tween-animation`, `godot-raycasting-queries` |
 | **2** | `ki-bp-systems` | [2-ki-bp-systems.md](squads/2-ki-bp-systems.md) | `character_instance.gd` (Ki/NP/Furia/Zenkai), `CombatAIController.gd`, `DramaticDirector.gd`, `vr_hud.gd` | `godot-state-machine-advanced`, `godot-signal-architecture`, `godot-gdscript-mastery`, `game-ui-specialist` |
-| **3A** | `xr-gestures` | [3a-xr-gestures.md](squads/3a-xr-gestures.md) | `GesturePhaseTree.gd`, `xr_setup.gd`, `ki_sense_and_lockon.gd`, OpenXR 26 joints | `xr-development`, `godot-platform-vr`, `gdscript-advanced` |
-| **3B** | `character-animations` | [3b-character-animations.md](squads/3b-character-animations.md) | `ProceduralCombatAnimator.gd`, `ZenkaiAnimationLoader.gd`, `runtime_ragdoll_generator.gd`, `skeleton_axis_calibration.json` | `animation-system`, `godot-animation`, `godot-physics-3d`, `godot-gdscript-mastery` |
-| **4A** | `vfx-shaders` | [4a-vfx-shaders.md](squads/4a-vfx-shaders.md) | `ZenkaiVFXManager.gd`, `KiSmokeFX.gd`, `shaders/*.gdshader`, `assets/vfx_zenkai/`, aura | `godot-shader-vfx-library`, `shader-basics`, `particles-vfx`, `rendering-pipeline`, `godot-polish` |
-| **4B** | `audio-voices` | [4b-audio-voices.md](squads/4b-audio-voices.md) | `AudioActionManager.gd`, `assets/audio/audio_actions.json`, bancos Zenkai | `audio-system`, `godot-audio`, `gdscript-advanced` |
-| **5** | `environment-arena` | [5-environment-arena.md](squads/5-environment-arena.md) | `cell_games_arena.tscn`, `build_arena.gd`, `ArenaDestructionManager.gd` | `3d-essentials`, `rendering-pipeline`, `physics-system`, `godot-performance-optimization` |
-| **6** | `lore-balance` | [6-lore-balance.md](squads/6-lore-balance.md) | `resources/*.tres`, `scripts/resources/*.gd` (Goku/Vegeta canon, NP, transformaciones) | `resource-pattern`, `godot-resource-data-patterns`, `godot-director`, `godot-distiller` |
-| **7** | `qa-release-ops` | [7-qa-release-ops.md](squads/7-qa-release-ops.md) | `zenkai_showcase.tscn`, `ZenkaiShowcaseViewer.gd`, `run_desktop_preview.ps1`, `build_apk.ps1`, `build_apk.bat`, `.agents/hooks.json`, `CombatSequenceRunner.gd`, `FEATURE_MAP.md` | `godot-headless-workflow`, `godot-auditor`, `godot-code-review`, `mobile-development`, `export-pipeline` |
+| **3A** | `xr-gestures` | [3a-xr-gestures.md](squads/3a-xr-gestures.md) | `GesturePhaseTree.gd`, `xr_setup.gd`, `ki_sense_and_lockon.gd`, OpenXR 26 joints | `xr-development`, `godot-platform-vr`, `godot-xr-gesture-trie`, `gdscript-advanced` |
+| **3B** | `character-animations` | [3b-character-animations.md](squads/3b-character-animations.md) | `ProceduralCombatAnimator.gd`, `ZenkaiAnimationLoader.gd`, `runtime_ragdoll_generator.gd`, `skeleton_axis_calibration.json` | `animation-system`, `godot-glb-bone-optimizer`, `godot-physics-3d`, `godot-gdscript-mastery` |
+| **4A** | `vfx-shaders` | [4a-vfx-shaders.md](squads/4a-vfx-shaders.md) | `ZenkaiVFXManager.gd`, `KiSmokeFX.gd`, `shaders/*.gdshader`, `assets/vfx_zenkai/`, aura | `godot-shader-vfx-library`, `shader-basics`, `godot-particles`, `rendering-pipeline`, `godot-polish` |
+| **4B** | `audio-voices` | [4b-audio-voices.md](squads/4b-audio-voices.md) | `AudioActionManager.gd`, `assets/audio/audio_actions.json`, bancos Zenkai | `audio-system`, `gdscript-advanced` |
+| **5** | `environment-arena` | [5-environment-arena.md](squads/5-environment-arena.md) | `cell_games_arena.tscn`, `build_arena.gd`, `ArenaDestructionManager.gd` | `3d-essentials`, `rendering-pipeline`, `godot-physics-3d`, `godot-performance-optimization` |
+| **6** | `lore-balance` | [6-lore-balance.md](squads/6-lore-balance.md) | `resources/*.tres`, `scripts/resources/*.gd` (Goku/Vegeta canon, NP, transformaciones) | `godot-resource-data-patterns`, `godot-composition`, `scene-organization` |
+| **7** | `qa-release-ops` | [7-qa-release-ops.md](squads/7-qa-release-ops.md) | `zenkai_showcase.tscn`, `ZenkaiShowcaseViewer.gd`, `run_desktop_preview.ps1`, `build_apk.ps1`, `build_apk.bat`, `.agents/hooks.json`, `CombatSequenceRunner.gd`, `FEATURE_MAP.md`, LAN/Relay | `godot-headless-workflow`, `godot-testing-patterns`, `godot-agent-vision`, `godot-auditor`, `godot-code-review`, `godot-networking`, `godot-meta-toolkit`, `mobile-development`, `export-pipeline` |
 
 ### Coordinación entre Squads
 - Si una tarea cruza dos dominios (por ejemplo, un nuevo Súper Ataque requiere secuencia en `1B`, VFX en `4A` y sonido en `4B`), definir primero el **contrato de interfaz** (nombre de método/señal o `action_id`) y ejecutar cada Squad sobre sus propios archivos (en serie o en paralelo con `/teamwork`).
@@ -72,5 +72,5 @@ Cada dominio del juego tiene un Squad dueño de sus archivos y sus skills (curad
 | `.cursor/rules/dbzvr-core.mdc` | Este `AGENTS.md` (protocolo) |
 | `.cursor/rules/squad-*.mdc` | `.agents/squads/*.md` (globs por archivos) |
 | `.cursor/rules/graphify.mdc` | `.agents/rules/graphify.md` |
-| Skills descubiertas | `.agents/skills/` (51 activas; archive fuera) |
+| Skills descubiertas | `.agents/skills/` (38 activas; archive fuera) |
 | `.cursor/hooks.json` | `.agents/hooks/trigger_apk_build.ps1` (mismo script Claude/Cursor) |

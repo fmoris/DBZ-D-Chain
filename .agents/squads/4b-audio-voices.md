@@ -15,7 +15,7 @@ Gestionar la precarga O(1) de sonidos, bancos de voces reales de Goku y Vegeta d
 
 ## Skills Asignadas
 - `audio-system`
-- `godot-audio`
+- `audio-system`
 - `gdscript-advanced`
 
 ## Invariantes Críticas

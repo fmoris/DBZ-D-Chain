@@ -21,7 +21,7 @@ Administrar el núcleo de reglas de combate sin barra de HP: Ki, Nivel de Poder 
 - `godot-signal-architecture`
 - `godot-gdscript-mastery`
 - `game-ui-specialist`
-- `hud-system`
+- `game-ui-specialist`
 
 ## Invariantes Críticas
 - Arquitectura estricta **Signal Up, Call Down**: el combate emite señales; `vr_hud.gd` solo escucha.
